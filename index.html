@@ -1529,7 +1529,7 @@ var INSTANCIA_PADRAO = 'teste';
 // ============================================================
 var APP_VERSION  = 'v158';                      // rótulo curto exibido: "Prado Chat v128"
 var APP_BUILT_AT = '2026-11-28T18:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v158-20261128-180000';      // identificador único e crescente do build
+var APP_BUILD    = 'v158-20261128-190500';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -2566,7 +2566,7 @@ async function ligarRealtime(){
   try {
     var _antigos = sb.getChannels().filter(function(c){
       var t = (c && c.topic) || '';
-      return t.indexOf('crm-presenca-rt') >= 0 || t.indexOf('crm-conversas-rt') >= 0 || t.indexOf('crm-mensagens-rt') >= 0 || t.indexOf('crm-etiquetas-rt') >= 0 || t.indexOf('crm-atend-rt') >= 0;
+      return t.indexOf('crm-presenca-rt') >= 0 || t.indexOf('crm-conversas-rt') >= 0 || t.indexOf('crm-mensagens-rt') >= 0 || t.indexOf('crm-etiquetas-rt') >= 0 || t.indexOf('crm-atend-rt') >= 0 || t.indexOf('crm-contatos-rt') >= 0; // v158b
     });
     for(var _i=0; _i<_antigos.length; _i++){
       try { await sb.removeChannel(_antigos[_i]); } catch(e){}
