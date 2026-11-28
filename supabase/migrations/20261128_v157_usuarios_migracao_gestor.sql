@@ -1,0 +1,6 @@
+-- v157 (aplicado via MCP: v157_usuarios_ativo_e_migracao_gestor)
+-- * crm_usuarios: ativo (default true), desativado_em, desativado_por
+-- * crm_conversas_por_chip / _transferir_previa / _transferir_lote: admin OU gestor
+-- * crm_usuario_definir_ativo(p_user, p_ativo, p_liberar_conversas default true): admin (qualquer, menos a si) / gestor (só atendente);
+--   ao desativar, conversas abertas do usuário ficam sem responsável (registro em crm_atendimento_hist) + log em crm_comercial_hist
+-- * crm_produtividade_equipe: só usuários ativos; crm_painel_desempenho: desativado só aparece se teve atividade

@@ -1527,9 +1527,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v156';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-28T16:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v156-20261128-160000';      // identificador único e crescente do build
+var APP_VERSION  = 'v157';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-28T17:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v157-20261128-173000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1540,11 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v157', data:'2026-11-28T17:30:00Z', itens:[
+    'O gestor também transfere conversas de chips excluídos ou desconectados para um chip ativo (menu do usuário › Transferir conversas), com prévia antes de executar.',
+    'Gestão de usuários para admin e gestor: lista da equipe com última entrada, conversas e mensagens; botão Desativar/Reativar. Quem é desativado não entra mais no CRM e some das listas de vendedores; as conversas abertas dele ficam sem responsável.',
+    'O gestor desativa só atendentes; o admin, qualquer um (menos a si mesmo).'
+  ]},
   { versao:'v156', data:'2026-11-28T16:00:00Z', itens:[
     'Colunas do Pipeline podem marcar as métricas da Gestão: MQL, SQL, Cliente, Desqualificado e Sem resposta. Mover o cliente para a coluna classifica o lead para o vendedor responsável (sem responsável, quem moveu assume). Voltar o cartão não desfaz a classificação.',
     'Botão “+ Nova métrica” em Editar etapas e em Nova coluna: cria métricas próprias (ex.: Proposta enviada), que aparecem na Produtividade da Gestão e do Meu Desempenho.',
@@ -2419,6 +2424,10 @@ async function carregarTudo(){
   state.usuariosById = {};
   for(var _u=0; _u<state.usuarios.length; _u++){ state.usuariosById[state.usuarios[_u].id] = state.usuarios[_u]; }
   await bootstrapUsuarioAtual();
+  try { // v157: usuário desativado não usa o CRM
+    var _eu = state.usuario && state.usuariosById[state.usuario.id];
+    if(_eu && _eu.ativo === false){ alert('Seu acesso ao CRM foi desativado. Fale com o administrador ou o gestor.'); await fazerLogout(); return; }
+  } catch(_){}
   setTimeout(function(){ try { pushVincularAtual(); } catch(e){} }, 3000); // v142: aparelho -> usuário logado
   // OS-024: perfil confirmado aqui (crm_usuarios carregado + bootstrapUsuarioAtual). Corrige a aba por
   // PAPEL antes de liberar a UI: vendedor NUNCA abre em 'inicio' (dashboard admin). Só então levanta a
@@ -3486,7 +3495,7 @@ function painelDesempenhoHtml(modo){
   if(etqs.length) h += sel('etiqueta', 'Todas as etiquetas', etqs);
   h += sel('chip', 'Todos os chips', (state.conexoes||[]).map(function(c){ return [c.instancia, c.nome_display || c.instancia]; }));
   if(modo === 'equipe'){
-    h += sel('vendedor', 'Todos os vendedores', (state.usuarios||[]).slice().sort(function(a,b){ return String(a.nome||a.email||'').localeCompare(String(b.nome||b.email||'')); }).map(function(u){ return [u.id, u.nome||u.email]; }));
+    h += sel('vendedor', 'Todos os vendedores', usuariosAtivos().slice().sort(function(a,b){ return String(a.nome||a.email||'').localeCompare(String(b.nome||b.email||'')); }).map(function(u){ return [u.id, u.nome||u.email]; }));
   }
   h += '<label><input type="checkbox"'+(f.so_ativas?' checked':'')+' onchange="pdSetAtivas(this.checked)"> Só conversas ativas (sem fechadas/arquivadas)</label>';
   h += '</div>';
@@ -4270,7 +4279,7 @@ function viewPipelinePage(){
     h += '<select class="mini" id="fpipVend" style="padding:7px 12px;border-radius:9px" title="Vendedor responsável">';
     h += '<option value=""'+(fv===''?' selected':'')+'>Todos os vendedores</option>';
     h += '<option value="__sem"'+(fv==='__sem'?' selected':'')+'>Sem responsável</option>';
-    (state.usuarios||[]).slice().sort(function(a,b){ return String(a.nome||a.email||'').localeCompare(String(b.nome||b.email||'')); }).forEach(function(u){
+    usuariosAtivos().slice().sort(function(a,b){ return String(a.nome||a.email||'').localeCompare(String(b.nome||b.email||'')); }).forEach(function(u){ // v157
       h += '<option value="'+esc(u.id)+'"'+(fv===String(u.id)?' selected':'')+'>'+esc(u.nome||u.email||'')+'</option>';
     });
     h += '</select>';
@@ -6944,7 +6953,7 @@ async function confirmarTrocarChip(convId){
 }
 // ---- Transferência em lote (Conexões, só admin) ----
 async function abrirTransferirLote(origemPadrao){
-  if(!souAdmin()){ toast('Só o admin pode transferir conversas em lote.'); return; }
+  if(!ehComercial()){ toast('Só admin e gestor transferem conversas em lote.'); return; } // v157
   var r = await sb.rpc('crm_conversas_por_chip');
   if(r.error){ toast('Não foi possível carregar os chips: '+r.error.message); return; }
   var lista = (typeof r.data === 'string') ? JSON.parse(r.data) : (r.data || []);
@@ -19575,7 +19584,7 @@ function modalAtribuicao(convId, modo){
   h += '<div style="font-size:12.5px;color:var(--muted);margin-bottom:10px">Responsável atual: <b>'+esc(atual)+'</b></div>';
   h += '<label style="font-size:12.5px;color:var(--muted)">Vendedor</label>';
   h += '<select id="atbUser" class="inp" style="width:100%;margin-bottom:10px">';
-  for(var j=0;j<state.usuarios.length;j++){ var u=state.usuarios[j]; h += '<option value="'+esc(u.id)+'">'+esc(u.nome||u.email||u.id)+'</option>'; }
+  var _ativos = usuariosAtivos(); for(var j=0;j<_ativos.length;j++){ var u=_ativos[j]; h += '<option value="'+esc(u.id)+'">'+esc(u.nome||u.email||u.id)+'</option>'; } // v157
   h += '</select>';
   h += '<label style="font-size:12.5px;color:var(--muted)">Motivo</label>';
   h += '<input id="atbMotivo" class="inp" style="width:100%" placeholder="Motivo (opcional)">';
@@ -19642,6 +19651,75 @@ async function _carregarAtividadeUsuarios(){
 }
 // OS-026: quem pode cadastrar usuários (admin: todos os perfis; gestor: só atendente no seu escopo).
 function podeCadastrarUsuario(){ return souAdmin() || souGestor(); }
+// v157: usuários desativados continuam no histórico (nomes), mas saem das listas de escolha
+function usuarioAtivo(u){ return !!u && u.ativo !== false; }
+function usuariosAtivos(){ return (state.usuarios || []).filter(usuarioAtivo); }
+async function definirUsuarioAtivo(id, ativo){
+  var u = state.usuariosById[id]; if(!u) return;
+  var liberar = true;
+  if(!ativo){
+    var abertas = (state.conversas||[]).filter(function(c){ return String(c.assigned_user_id) === String(id) && !c.encerrada && !c.arquivada; }).length;
+    if(!confirm('Desativar '+(u.nome||u.email)+'?\n\nEle(a) não entra mais no CRM e sai das listas de vendedores. O histórico (mensagens, vendas, classificações) continua.'+(abertas ? '\n\nAs '+abertas+' conversa(s) abertas dele(a) ficam sem responsável.' : ''))) return;
+  }
+  try {
+    var r = await sb.rpc('crm_usuario_definir_ativo', { p_user: id, p_ativo: !!ativo, p_liberar_conversas: liberar });
+    if(r.error) throw r.error;
+    var d = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data;
+    u.ativo = !!ativo;
+    if(!ativo) (state.conversas||[]).forEach(function(c){ if(String(c.assigned_user_id) === String(id) && !c.encerrada && !c.arquivada) c.assigned_user_id = null; });
+    toast(ativo ? ((u.nome||'Usuário')+' reativado(a) ✓') : ((u.nome||'Usuário')+' desativado(a) ✓'+(d && d.conversas_liberadas ? ' · '+d.conversas_liberadas+' conversa(s) liberadas' : '')));
+  } catch(e){
+    var m = (e && e.message) || 'erro';
+    toast(/gestor_so_atendente/.test(m) ? 'O gestor só pode desativar atendentes.' : /nao_pode_si_mesmo/.test(m) ? 'Você não pode desativar a si mesmo.' : ('Não foi possível: '+m));
+  }
+  await recarregarUsuarios();
+  gerenciarUsuarios();
+}
+async function _carregarResumoUsuarios(){ // última entrada (auth) não é legível pelo navegador; usa a última mensagem enviada
+  var m = {};
+  try {
+    var r = await sb.from('crm_mensagens').select('autor_user_id,timestamp_msg').not('autor_user_id','is',null).order('timestamp_msg', { ascending:false }).limit(1000);
+    (r.data||[]).forEach(function(x){ if(!m[x.autor_user_id]) m[x.autor_user_id] = x.timestamp_msg; });
+  } catch(e){}
+  return m;
+}
+function equipeListaHtml(){
+  var todos = (state.usuarios||[]).slice().sort(function(a,b){ return (usuarioAtivo(b)?1:0) - (usuarioAtivo(a)?1:0) || String(a.nome||a.email||'').localeCompare(String(b.nome||b.email||'')); });
+  var cnt = {}; (state.conversas||[]).forEach(function(c){ if(c.assigned_user_id){ cnt[c.assigned_user_id] = (cnt[c.assigned_user_id]||0)+1; } });
+  var ultMsg = state._ultMsgUsuarios || {};
+  var h = '<div id="umGrid">';
+  todos.forEach(function(u){
+    var ehEu = state.usuario && String(u.id) === String(state.usuario.id);
+    var ativo = usuarioAtivo(u);
+    var podeMexer = !ehEu && (souAdmin() || (souGestor() && u.role === 'atendente'));
+    h += '<div class="card-block" style="margin-bottom:8px;'+(ativo?'':'opacity:.6')+'">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">';
+    h += '<div style="min-width:0"><b style="font-size:13.5px">'+esc(u.nome||u.email||'—')+(ehEu?' <span class="arq-tag">você</span>':'')+(ativo?'':' <span class="arq-tag" style="background:rgba(239,68,68,.18);color:#fca5a5">desativado</span>')+'</b>';
+    h += '<div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.email||'')+' · '+esc(papelLabel(u.role))+'</div></div>';
+    h += '<div style="display:flex;gap:6px;align-items:center;flex:0 0 auto">';
+    if(souAdmin() && !ehEu && ativo){
+      h += '<select onchange="mudarRoleUsuario(\''+esc(u.id)+'\',this.value)" style="padding:6px 8px;border-radius:8px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);font-size:12.5px">';
+      h += '<option value="atendente"'+(u.role==='atendente'?' selected':'')+'>Atendente</option>';
+      h += '<option value="gestor_comercial"'+(u.role==='gestor_comercial'?' selected':'')+'>Gestor Comercial</option>';
+      h += '<option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option>';
+      h += '</select>';
+    }
+    if(podeMexer) h += ativo ? '<button class="btn sm ghost" style="color:var(--danger)" onclick="definirUsuarioAtivo(\''+esc(u.id)+'\', false)">Desativar</button>'
+                             : '<button class="btn sm ghost" onclick="definirUsuarioAtivo(\''+esc(u.id)+'\', true)">Reativar</button>';
+    h += '</div></div>';
+    h += '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px">';
+    h += '<span>Criado: '+esc(u.criado_em ? arqDataHoraBR(u.criado_em) : '—')+'</span>';
+    h += '<span>Última mensagem enviada: '+esc(ultMsg[u.id] ? arqDataHoraBR(ultMsg[u.id]) : '—')+'</span>';
+    h += '<span>Conversas atribuídas: '+(cnt[u.id]||0)+'</span>';
+    if(!ativo && u.desativado_em) h += '<span>Desativado em: '+esc(arqDataHoraBR(u.desativado_em))+'</span>';
+    h += '</div>';
+    if(souAdmin() && ativo && u.role === 'gestor_comercial' && !ehEu){
+      h += '<button class="btn sm ghost" style="margin-top:8px;width:100%" onclick="abrirEscopoGestor(\''+esc(u.id)+'\')">'+icon('package',13)+' Escopo de Acesso (lojas)</button>';
+    }
+    h += '</div>';
+  });
+  return h + '</div>';
+}
 function gerenciarUsuarios(){
   // OS-026: gestor comercial tem uma tela PRÓPRIA e restrita (só cadastra atendente nas suas lojas);
   // não vê a lista/edição de papéis nem o escopo de outros. Admin mantém o gerenciamento completo.
@@ -19670,41 +19748,10 @@ function gerenciarUsuarios(){
   h += '<button id="nuBtn" class="btn sm" onclick="criarUsuarioAdmin()" style="margin-top:10px;width:100%">Cadastrar usuário</button>';
   h += '<div style="font-size:11px;color:var(--muted);margin-top:6px">A conta é criada no servidor (Edge Function). Sua sessão de administrador não é encerrada.</div>';
   h += '</div>';
-  // --- Lista / monitoramento ---
-  h += '<div style="font-weight:700;font-size:13px;margin-bottom:6px">Equipe ('+state.usuarios.length+')</div>';
-  h += '<div id="umGrid">';
-  for(var i=0;i<state.usuarios.length;i++){
-    var u = state.usuarios[i];
-    var ehEu = state.usuario && String(u.id)===String(state.usuario.id);
-    var ultT = ult[u.id] ? arqDataHoraBR(new Date(ult[u.id]).toISOString()) : '—';
-    var criado = u.criado_em ? arqDataHoraBR(u.criado_em) : '—';
-    h += '<div class="card-block" style="margin-bottom:8px">';
-    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">';
-    h += '<div style="min-width:0"><b style="font-size:13.5px">'+esc(u.nome||u.email||'—')+(ehEu?' <span class="arq-tag">você</span>':'')+'</b>';
-    h += '<div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(u.email||'')+'</div></div>';
-    if(ehEu){
-      h += '<span class="pill" style="font-size:11.5px">'+esc(papelLabel(u.role))+'</span>';
-    } else {
-      h += '<select onchange="mudarRoleUsuario(\''+esc(u.id)+'\',this.value)" style="padding:6px 8px;border-radius:8px;background:var(--panel2);color:var(--ink);border:1px solid var(--line);font-size:12.5px">';
-      h += '<option value="atendente"'+(u.role==='atendente'?' selected':'')+'>Atendente</option>';
-      h += '<option value="gestor_comercial"'+(u.role==='gestor_comercial'?' selected':'')+'>Gestor Comercial</option>';
-      h += '<option value="admin"'+(u.role==='admin'?' selected':'')+'>Admin</option>';
-      h += '</select>';
-    }
-    h += '</div>';
-    h += '<div style="display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:8px">';
-    h += '<span>Perfil ativo</span>';
-    h += '<span>Criado: '+esc(criado)+'</span>';
-    h += '<span>Última atividade: '+esc(ultT)+'</span>';
-    h += '<span>Conversas atribuídas: '+(cnt[u.id]||0)+'</span>';
-    h += '</div>';
-    // OS-025A: Escopo de Acesso — só admin (tela já é admin-only), só para gestor_comercial.
-    if(u.role === 'gestor_comercial' && !ehEu){
-      h += '<button class="btn sm ghost" style="margin-top:8px;width:100%" onclick="abrirEscopoGestor(\''+esc(u.id)+'\')">'+icon('package',13)+' Escopo de Acesso (lojas)</button>';
-    }
-    h += '</div>';
-  }
-  h += '</div>';
+  // --- Lista / monitoramento --- (v157: desativar/reativar)
+  if(state._ultMsgUsuarios === undefined){ state._ultMsgUsuarios = null; _carregarResumoUsuarios().then(function(mm){ state._ultMsgUsuarios = mm; if(document.getElementById('umGrid')) gerenciarUsuarios(); }); }
+  h += '<div style="font-weight:700;font-size:13px;margin-bottom:6px">Equipe ('+usuariosAtivos().length+' ativos'+((state.usuarios.length - usuariosAtivos().length) ? ', '+(state.usuarios.length - usuariosAtivos().length)+' desativados' : '')+')</div>';
+  h += equipeListaHtml();
   if(state.usuarios.length <= 1){ h += '<div style="color:var(--muted);font-size:12px;padding:6px 0">Cadastre o primeiro atendente acima.</div>'; }
   h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
   abrirModal(h);
@@ -19769,10 +19816,11 @@ async function gerenciarAtendentesGestor(){
   if(!resp || resp.error){ toast('Não foi possível carregar suas lojas. Tente novamente.'); return; }
   var lojas = []; var vis = {};
   (resp.data||[]).forEach(function(r){ if(r.loja_negocio && !vis[r.loja_negocio]){ vis[r.loja_negocio]=1; lojas.push(r.loja_negocio); } });
-  var h = '<h2 style="display:flex;align-items:center;gap:8px">'+icon('users',18)+' Cadastrar atendente</h2>';
+  var h = '<h2 style="display:flex;align-items:center;gap:8px">'+icon('users',18)+' Usuários</h2>'; // v157
   h += '<p style="color:var(--muted);font-size:12.5px;margin:-4px 0 12px">O novo usuário será criado como <b>Atendente</b> e vinculado às lojas do seu escopo.</p>';
   if(!lojas.length){
     h += '<div class="card-block" style="color:var(--gold)">Você ainda não possui lojas no seu escopo. Peça a um administrador para configurar seu Escopo de Acesso antes de cadastrar atendentes.</div>';
+    h += gestorEquipeHtml(); // v157
     h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
     abrirModal(h); return;
   }
@@ -19793,8 +19841,15 @@ async function gerenciarAtendentesGestor(){
   h += '<button id="nuBtn" class="btn sm" onclick="criarUsuarioAdmin()" style="margin-top:12px;width:100%">Cadastrar atendente</button>';
   h += '<div style="font-size:11px;color:var(--muted);margin-top:6px">A conta é criada no servidor (Edge Function). Sua sessão não é encerrada.</div>';
   h += '</div>';
+  h += gestorEquipeHtml(); // v157
   h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
   abrirModal(h);
+}
+function gestorEquipeHtml(){ // v157
+  if(state._ultMsgUsuarios === undefined){ state._ultMsgUsuarios = null; _carregarResumoUsuarios().then(function(mm){ state._ultMsgUsuarios = mm; if(document.getElementById('umGrid')) gerenciarUsuarios(); }); }
+  return '<div style="font-weight:700;font-size:13px;margin:4px 0 6px">Equipe ('+usuariosAtivos().length+' ativos)</div>'
+    + '<div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">Você pode desativar atendentes (perfis de teste ou desconhecidos). Quem é desativado não entra mais no CRM; o histórico continua.</div>'
+    + equipeListaHtml();
 }
 
 // .76 / OS-026: cria usuário via Edge Function segura (service_role no servidor; a sessão do chamador é
@@ -20079,8 +20134,9 @@ function menuUsuario(){
     h += '<button class="btn sm ghost" onclick="abrirEtiquetasAdmin()" style="width:100%;margin-bottom:8px">' + icon('bolt',14) + ' Etiquetas</button>'; // v140
   } else if(souGestor()){
     // OS-026: gestor comercial acessa só o cadastro de atendentes do seu escopo
-    h += '<button class="btn sm ghost" onclick="fecharModal();gerenciarUsuarios()" style="width:100%;margin-bottom:8px">' + icon('users',14) + ' Cadastrar atendente</button>';
+    h += '<button class="btn sm ghost" onclick="fecharModal();gerenciarUsuarios()" style="width:100%;margin-bottom:8px">' + icon('users',14) + ' Usuários</button>'; // v157
   }
+  if(ehComercial()) h += '<button class="btn sm ghost" onclick="fecharModal();abrirTransferirLote()" style="width:100%;margin-bottom:8px">' + icon('refresh',14) + ' Transferir conversas de chips antigos</button>'; // v157
   h += '<button class="btn sm ghost" onclick="abrirCatalogoEstoque()" style="width:100%;margin-bottom:8px">' + icon('package',14) + ' Produtos e estoque</button>'; // v145
   h += '<button class="btn sm ghost" onclick="fecharModal();abrirProdutosAdmin()" style="width:100%;margin-bottom:8px">' + icon('package',14) + ' Produtos</button>';
   h += '<button class="btn sm ghost" onclick="forcarAtualizacao()" style="width:100%;margin-bottom:14px">' + icon('refresh',14) + ' Forçar atualização (limpar cache)</button>';
