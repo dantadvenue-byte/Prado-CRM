@@ -1,0 +1,7 @@
+-- v158 (aplicado via MCP: v158_contato_unico + v158_plano_mesclagem_contatos)
+-- * _crm_tel_canon(text): número só com dígitos, sem o 9 extra (55 DD 9 XXXXXXXX -> 55 DD XXXXXXXX)
+-- * índice crm_contatos_tel_canon_idx
+-- * crm_garantir_contato(p_conversa, p_id, p_nome, p_negocio): trava por número (pg_advisory_xact_lock);
+--   já vinculada -> devolve; contato existente com o número -> vincula; senão cria (etapa = 1ª coluna) e vincula
+-- * crm_contatos entra no supabase_realtime (etapa ao vivo nas outras telas)
+-- * crm_mesclagem_plano (RLS sem políticas): plano para juntar duplicados — executa só após aprovação

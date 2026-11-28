@@ -1527,9 +1527,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v157';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-28T17:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v157-20261128-173000';      // identificador único e crescente do build
+var APP_VERSION  = 'v158';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-28T18:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v158-20261128-180000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1540,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v158', data:'2026-11-28T18:00:00Z', itens:[
+    'Fim do contato duplicado: quando chega um número novo, o banco cria UM contato só, mesmo com vários CRMs abertos ao mesmo tempo (antes cada tela podia criar o seu, e o mesmo cliente virava 2–4 cartões no Pipeline).',
+    'Etapa ao vivo: mudou a etapa (ou nome, negócio, cidade) de um cliente em qualquer tela, o Pipeline e o chat das outras pessoas atualizam na hora, sem recarregar.'
+  ]},
   { versao:'v157', data:'2026-11-28T17:30:00Z', itens:[
     'O gestor também transfere conversas de chips excluídos ou desconectados para um chip ativo (menu do usuário › Transferir conversas), com prévia antes de executar.',
     'Gestão de usuários para admin e gestor: lista da equipe com última entrada, conversas e mensagens; botão Desativar/Reativar. Quem é desativado não entra mais no CRM e some das listas de vendedores; as conversas abertas dele ficam sem responsável.',
@@ -2593,6 +2597,13 @@ async function ligarRealtime(){
   sb.channel('crm-etiquetas-rt')
     .on('postgres_changes', {event:'*', schema:'public', table:'crm_contato_etiquetas'}, function(payload){
       try { etqAoMudar(payload); } catch(e){}
+    })
+    .subscribe();
+
+  // v158: contatos (etapa, nome, negócio…) mudados por outras pessoas chegam na hora
+  sb.channel('crm-contatos-rt')
+    .on('postgres_changes', {event:'*', schema:'public', table:'crm_contatos'}, function(payload){
+      try { contatoAoVivo(payload); } catch(e){}
     })
     .subscribe();
 
@@ -4254,10 +4265,35 @@ function pipResponsavelDe(ctId){
 }
 function pipVerMais(etapaId){ PIP.limite[etapaId] = (PIP.limite[etapaId] || PIP.POR_COLUNA) + PIP.POR_COLUNA; render(); }
 // redesenho adiado (várias conversas novas seguidas = 1 redesenho), sem atrapalhar arrastar/janela aberta
+// v158: aplica no estado local a mudança de contato feita em outra tela
+function contatoAoVivo(payload){
+  var tipo = payload.eventType || payload.type;
+  if(tipo === 'DELETE'){
+    var o = payload.old; if(!o || o.id == null) return;
+    var i = (state.contatos||[]).findIndex(function(c){ return String(c.id) === String(o.id); });
+    if(i >= 0) state.contatos.splice(i, 1);
+    if(state.contatosById) delete state.contatosById[String(o.id)];
+    if(state.tab === 'pipeline') renderAdiado();
+    return;
+  }
+  var n = payload.new; if(!n || n.id == null) return;
+  var c = contatoDe(n.id), etapaAntes = c ? c.etapa_id : undefined;
+  if(c) Object.assign(c, n); else { c = n; state.contatos.push(c); if(state.contatosById) state.contatosById[String(c.id)] = c; }
+  if(state.tab === 'pipeline') renderAdiado();
+  // chat aberto deste cliente: atualiza o botão da etapa
+  var ca = state.conversaAtiva;
+  if(ca && String(ca.contato_id) === String(c.id) && etapaAntes !== c.etapa_id){
+    var e = etapaDe(c.etapa_id), chip = document.querySelector('.etapa-chip');
+    if(chip && e) chip.innerHTML = '<span class="etapa-dot" style="background:'+esc(e.cor||'#666')+'"></span><span class="etapa-nm">'+esc(e.nome)+'</span>'+icon('chevron_down',14);
+  }
+  var wp = document.getElementById('wp_etapa');
+  if(wp && state.workpanelConversa && String(state.workpanelConversa.contato_id) === String(c.id)) wp.value = String(c.etapa_id);
+}
 function renderAdiado(){
   clearTimeout(window._renderAdiadoT);
   window._renderAdiadoT = setTimeout(function(){
     if(document.querySelector('.card.dragging')){ renderAdiado(); return; }
+    var _ae = document.activeElement; if(_ae && /^(INPUT|TEXTAREA|SELECT)$/.test(_ae.tagName)){ renderAdiado(); return; } // v158: não atrapalha quem está digitando
     var ov = document.getElementById('overlay'); if(ov && ov.classList.contains('show')) return;
     render();
   }, 1500);
@@ -5602,7 +5638,23 @@ async function garantirContatoDaConversa(conv){
   // (.86) Descobre o negócio pelo ANÚNCIO de origem (source_id); fallback: conexão 1:1.
   // Nunca usa negocios[0] de uma lista com vários; sem identificação confiável => null.
   var negocio = await resolverNegocioLead(conv);
-  // Cria novo contato
+  // v158: o BANCO cria/vincula com trava por número — várias telas ao mesmo tempo resultam em 1 contato
+  if(sb){
+    try {
+      var rg = await sb.rpc('crm_garantir_contato', { p_conversa: conv.id, p_id: novoId(), p_nome: conv.nome_cliente || null, p_negocio: negocio || null });
+      if(rg && !rg.error){
+        var dg = (typeof rg.data === 'string') ? JSON.parse(rg.data) : rg.data;
+        if(dg && dg.contato){
+          var cg = contatoDe(dg.contato.id);
+          if(cg) Object.assign(cg, dg.contato); else { cg = dg.contato; state.contatos.push(cg); state.contatosById[String(cg.id)] = cg; }
+          conv.contato_id = cg.id;
+          if(state.tab === 'pipeline' || state.tab === 'contatos' || state.tab === 'inicio') renderAdiado();
+          return cg;
+        }
+      } else if(rg && rg.error){ console.warn('crm_garantir_contato:', rg.error.message); }
+    } catch(e){ console.warn('crm_garantir_contato:', e && e.message); }
+  }
+  // Cria novo contato (caminho antigo — só se o banco não respondeu)
   var c = {
     id: novoId(),
     nome: conv.nome_cliente || conv.numero_cliente,
@@ -5876,7 +5928,9 @@ function abrirPainelClienteChat(){
     if(ca.contato_id == null){ ca.contato_id = c.id; try { _update('crm_conversas', ca.id, {contato_id: c.id}); } catch(e){} }
     abrirContato(c.id); return;
   }
-  // Se não tem contato ainda, cria um rápido
+  // v158: cria pelo banco (um contato por número)
+  garantirContatoDaConversa(ca).then(function(cN){ if(cN){ abrirContato(cN.id); } else { toast('Não foi possível criar o contato'); } });
+  return;
   var novoC = {
     id: novoId(),
     nome: ca.nome_cliente || ca.numero_cliente,
