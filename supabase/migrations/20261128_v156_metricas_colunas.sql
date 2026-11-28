@@ -1,0 +1,9 @@
+-- v156 (aplicado via MCP: v156_metricas_gestao_nas_colunas + v156b_hist_id)
+-- * crm_metricas_personalizadas (id, nome, ativo, criado_por, criado_em) + RLS (ler: todos; criar/editar: admin/gestor)
+-- * crm_etapas.metrica aceita: venda, perdido, visita, mql, sql, cliente, desqualificado, sem_resposta, pers:<id>
+-- * _crm_classificar_por_etapa(contato, etapa): classifica a conversa mais recente do contato para o
+--   vendedor responsável (sem responsável: quem moveu assume, com registro em crm_atendimento_hist);
+--   métricas pers: registro 'metrica_pers' em crm_comercial_hist (1x por conversa). Voltar não desfaz.
+-- * gatilho _crm_contato_etapa_desde chama a classificação (erro vira warning; nunca impede mover)
+-- * crm_metricas_pers_contagem(p_ini date, p_fim date): contagem por vendedor (gestão vê todos; vendedor só o seu)
+-- * _crm_prod_agrega: dias no fuso America/Fortaleza

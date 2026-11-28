@@ -1527,9 +1527,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v155';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-27T14:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v155-20261127-140000';      // identificador único e crescente do build
+var APP_VERSION  = 'v156';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-28T16:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v156-20261128-160000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1540,11 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v156', data:'2026-11-28T16:00:00Z', itens:[
+    'Colunas do Pipeline podem marcar as métricas da Gestão: MQL, SQL, Cliente, Desqualificado e Sem resposta. Mover o cliente para a coluna classifica o lead para o vendedor responsável (sem responsável, quem moveu assume). Voltar o cartão não desfaz a classificação.',
+    'Botão “+ Nova métrica” em Editar etapas e em Nova coluna: cria métricas próprias (ex.: Proposta enviada), que aparecem na Produtividade da Gestão e do Meu Desempenho.',
+    'Produtividade (Dia/Semana/Mês) passa a virar o dia à meia-noite de Fortaleza, igual ao painel de desempenho — os números das telas batem.'
+  ]},
   { versao:'v155', data:'2026-11-27T14:00:00Z', itens:[
     'Cartão do Pipeline mostra se o cliente está “Aguardando resposta” ou se já foi “Respondido”, e uma bolinha verde com o número de mensagens novas.',
     'O prazo de cada coluna tem 3 modos: tempo na coluna, sem resposta ao cliente, ou sem contato (desde a última mensagem). Estourou, o cartão fica vermelho e vai para o topo da coluna.',
@@ -2980,6 +2985,77 @@ function _ehEtapaGanho(nome){
 // v154: a métrica da coluna (venda/perdido/visita) — quando o banco já tem a coluna `metrica`, ela decide;
 // sem ela (banco antigo), vale o reconhecimento pelo nome de antes.
 var METRICAS_ETAPA = [['','Nenhuma'],['venda','Venda (conta como venda)'],['perdido','Perdido (conta como perda)'],['visita','Visita agendada']];
+// v156: métricas da Gestão (classificação do lead) + personalizadas
+var METRICAS_GESTAO = [['mql','MQL'],['sql','SQL'],['cliente','Cliente'],['desqualificado','Desqualificado'],['sem_resposta','Sem resposta']];
+function metricasPers(){ return (state.metricasPers || []).filter(function(m){ return m.ativo !== false; }); }
+async function carregarMetricasPers(forcar){
+  if(!sb || (state.metricasPersCarregadas && !forcar)) return;
+  state.metricasPersCarregadas = true;
+  try {
+    var r = await sb.from('crm_metricas_personalizadas').select('*').order('id');
+    if(r && !r.error){ state.metricasPers = r.data || []; }
+  } catch(e){}
+}
+function metricaNome(k){
+  if(!k) return 'Sem métrica';
+  var a = METRICAS_ETAPA.concat(METRICAS_GESTAO).find(function(o){ return o[0] === k; });
+  if(a) return a[1].split(' (')[0];
+  if(/^pers:/.test(k)){ var id = k.slice(5); var m = (state.metricasPers||[]).find(function(x){ return String(x.id) === id; }); return m ? m.nome : 'Métrica personalizada'; }
+  return k;
+}
+function metricaOpcoesHtml(sel, curto){
+  var h = '<option value=""'+(!sel?' selected':'')+'>'+(curto?'Sem métrica':'Nenhuma')+'</option>';
+  h += '<optgroup label="Vendas e funil">';
+  METRICAS_ETAPA.slice(1).forEach(function(o){ h += '<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+(curto?o[1].split(' (')[0]:o[1])+'</option>'; });
+  h += '</optgroup><optgroup label="Gestão (classificação do lead)">';
+  METRICAS_GESTAO.forEach(function(o){ h += '<option value="'+o[0]+'"'+(o[0]===sel?' selected':'')+'>'+o[1]+'</option>'; });
+  h += '</optgroup>';
+  var ps = metricasPers();
+  if(ps.length){
+    h += '<optgroup label="Personalizadas">';
+    ps.forEach(function(m){ var k = 'pers:'+m.id; h += '<option value="'+k+'"'+(k===sel?' selected':'')+'>'+esc(m.nome)+'</option>'; });
+    h += '</optgroup>';
+  }
+  h += '<option value="__nova">+ Nova métrica…</option>';
+  return h;
+}
+function metricaEhClassificacao(k){ return !!k && (METRICAS_GESTAO.some(function(o){ return o[0] === k; }) || /^pers:/.test(k)); }
+async function criarMetricaPers(nome){
+  nome = String(nome||'').trim();
+  if(!nome){ toast('Dê um nome para a métrica.'); return null; }
+  if(metricasPers().some(function(m){ return String(m.nome).trim().toLowerCase() === nome.toLowerCase(); })
+     || METRICAS_ETAPA.concat(METRICAS_GESTAO).some(function(o){ return o[1].split(' (')[0].toLowerCase() === nome.toLowerCase(); })){
+    toast('Já existe uma métrica com esse nome.'); return null;
+  }
+  var r = await sb.from('crm_metricas_personalizadas').insert({ nome: nome }).select().single();
+  if(r.error){ toast('Não foi possível criar a métrica: '+r.error.message); return null; }
+  state.metricasPers = (state.metricasPers||[]).concat([r.data]);
+  return r.data;
+}
+function abrirNovaMetrica(etapaId){
+  if(!ehComercial()){ toast('Só admin e gestor criam métricas.'); return; }
+  var e = etapaDe(etapaId);
+  var h = '<h2>Nova métrica</h2>';
+  h += '<p class="muted" style="font-size:13px;line-height:1.5">A métrica conta quantos clientes entraram nas colunas marcadas com ela (uma vez por conversa), por vendedor responsável. Aparece na Produtividade da Gestão e do Meu Desempenho.</p>';
+  h += '<div class="field"><label>Nome</label><input id="nm_nome" maxlength="40" placeholder="Ex.: Proposta enviada"></div>';
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="abrirGerenciarEtapas()">Voltar</button><button class="btn" onclick="salvarNovaMetrica('+Number(etapaId||0)+')">Criar'+(e?' e usar em “'+esc(e.nome)+'”':'')+'</button></div>';
+  abrirModal(h);
+  setTimeout(function(){ var el = document.getElementById('nm_nome'); if(el) el.focus(); }, 50);
+}
+async function salvarNovaMetrica(etapaId){
+  var m = await criarMetricaPers(val('nm_nome')); if(!m) return;
+  var e = etapaId ? etapaDe(etapaId) : null;
+  if(e){ e.metrica = 'pers:'+m.id; await _salvar('crm_etapas', e); }
+  toast('Métrica “'+m.nome+'” criada ✓');
+  abrirGerenciarEtapas();
+}
+function pipAvisoMetrica(c, etapaId){
+  var e = etapaDe(etapaId); var k = metricaDaEtapa(e);
+  if(!metricaEhClassificacao(k)) return;
+  var temConv = (state.conversas||[]).some(function(cv){ return String(cv.contato_id) === String(c.id); });
+  if(!temConv){ toast('“'+(c.nome||'Cliente')+'” não tem conversa: não conta em '+metricaNome(k)+'.'); return; }
+  toast('“'+(c.nome||'Cliente')+'” marcado como '+metricaNome(k)+'.');
+}
 function metricaDaEtapa(e){
   if(!e) return null;
   if(e.metrica !== undefined) return e.metrica || null;
@@ -3214,8 +3290,22 @@ function prodLojaFiltroHtml(){
   for(var k=0;k<lojas.length;k++){ h+='<option value="'+esc(lojas[k])+'"'+((state.prodLoja===lojas[k])?' selected':'')+'>'+esc(lojas[k])+'</option>'; }
   return h+'</select></div>';
 }
+// v156: métricas personalizadas (contagem por período)
+async function prodCarregarPers(r0){
+  try {
+    var r = await sb.rpc('crm_metricas_pers_contagem', { p_ini: r0.ini, p_fim: r0.fim });
+    if(r && !r.error){ var d = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data; return Array.isArray(d) ? d : []; }
+  } catch(e){}
+  return [];
+}
+function prodPersKpisHtml(lista){
+  if(!lista || !lista.length) return '';
+  var h = '<div class="kpi-section"><h3>Métricas personalizadas</h3><div class="kpi-row">';
+  lista.forEach(function(m){ h += kpiCard('target', m.nome, m.total || 0, '<span class="muted">clientes que entraram na coluna</span>'); });
+  return h + '</div></div>';
+}
 function prodPainelIndividual(ind, prev){
-  var h=prodKpisHtml(ind,prev)+prodConversoesHtml(ind)+prodMetaHtml(ind);
+  var h=prodKpisHtml(ind,prev)+prodPersKpisHtml(window._prodPers)+prodConversoesHtml(ind)+prodMetaHtml(ind);
   h+='<div style="margin:12px 0"><button class="btn primary" onclick="abrirClassificarLead()">'+icon('pen',15)+' Classificar lead / registrar ligação</button></div>';
   return h;
 }
@@ -3224,10 +3314,11 @@ function prodPainelEquipe(data){
   var h=prodLojaFiltroHtml();
   if(!rows.length) return h+'<div class="card-block" style="color:var(--muted)">Sem vendedores/dados no período e escopo.</div>';
   h+='<div class="kpi-section"><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted)">';
-  h+='<th style="padding:6px">Vendedor</th><th>Leads</th><th>MQL</th><th>SQL</th><th>Clientes</th><th>Desq.</th><th>S/resp.</th><th>Vendas</th></tr></thead><tbody>';
+  var _pers = window._prodPers || []; // v156
+  h+='<th style="padding:6px">Vendedor</th><th>Leads</th><th>MQL</th><th>SQL</th><th>Clientes</th><th>Desq.</th><th>S/resp.</th><th>Vendas</th>'+_pers.map(function(m){ return '<th>'+esc(m.nome)+'</th>'; }).join('')+'</tr></thead><tbody>';
   for(var i=0;i<rows.length;i++){ var v=rows[i];
     h+='<tr style="border-top:1px solid var(--line)"><td style="padding:6px;font-weight:600">'+esc(v.nome||'')+'</td>';
-    h+='<td>'+(v.leads||0)+'</td><td>'+(v.mql||0)+'</td><td>'+(v.sql||0)+'</td><td>'+(v.clientes||0)+'</td><td>'+(v.desqualificados||0)+'</td><td>'+(v.sem_respostas||0)+'</td><td>'+(v.vendas||0)+'</td></tr>';
+    h+='<td>'+(v.leads||0)+'</td><td>'+(v.mql||0)+'</td><td>'+(v.sql||0)+'</td><td>'+(v.clientes||0)+'</td><td>'+(v.desqualificados||0)+'</td><td>'+(v.sem_respostas||0)+'</td><td>'+(v.vendas||0)+'</td>'+_pers.map(function(m){ return '<td>'+((m.por_vendedor||{})[v.user_id]||0)+'</td>'; }).join('')+'</tr>';
   }
   return h+'</tbody></table></div></div>';
 }
@@ -3243,6 +3334,7 @@ async function carregarProdutividade(){
   var el=document.getElementById('prodBody'); if(!el) return;
   if(!sb){ el.innerHTML='<div class="card-block" style="color:var(--muted)">Sem conexão.</div>'; return; }
   var r0=_prodRange(0), r1=_prodRange(-1);
+  window._prodPers = await prodCarregarPers(r0); // v156
   try{
     if(souGestor()){
       var re=await sb.rpc('crm_produtividade_equipe',{p_ini:r0.ini,p_fim:r0.fim,p_loja:(state.prodLoja||null),p_vendedor:null});
@@ -3270,6 +3362,7 @@ async function carregarProdutividadeEquipe(){
   var el=document.getElementById('prodEqBody'); if(!el) return;
   if(!sb){ el.innerHTML='<div class="card-block" style="color:var(--muted)">Sem conexão.</div>'; return; }
   var r0=_prodRange(0);
+  window._prodPers = await prodCarregarPers(r0); // v156
   try{
     var re=await sb.rpc('crm_produtividade_equipe',{p_ini:r0.ini,p_fim:r0.fim,p_loja:(state.prodLoja||null),p_vendedor:null});
     if(re&&re.error){ el.innerHTML=_prodErroHtml(re.error); return; }
@@ -4207,6 +4300,7 @@ function viewPipelinePage(){
     var fvx = state.filtroVendedorPip;
     lista = lista.filter(function(c){ var r = pipResponsavelDe(c.id); return fvx === '__sem' ? !r : String(r||'') === fvx; });
   }
+  if(!state.metricasPersCarregadas) carregarMetricasPers().then(function(){ if(state.tab==='pipeline') renderAdiado(); }); // v156
   // v155: situação das conversas + atrasados (calculados uma vez por desenho)
   pipCarregarStatus(false);
   var _nAtras = 0; for(var _a=0; _a<lista.length; _a++){ lista[_a]._pipAtrasado = contatoAtrasado(lista[_a]); if(lista[_a]._pipAtrasado) _nAtras++; }
@@ -4247,7 +4341,7 @@ function viewPipelinePage(){
     var totalEtapa = 0;
     for(var st=0;st<cards.length;st++){ totalEtapa += (valMap[cards[st].id]||0); }
     h += '<div class="col"><div class="col-head"><span class="dotc" style="background:'+e.cor+'"></span>';
-    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(metricaDaEtapa(e)==='venda'?'<span class="col-oculta-tag" title="Conta como venda">💰</span>':'');
+    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
     h += '<span class="col-count">'+cards.length+'</span>'+(_atrCol ? '<span class="col-atras" title="Cartões com o prazo estourado">'+_atrCol+' atrasado'+(_atrCol>1?'s':'')+'</span>' : '')+'</div>'; // v155
     if(Number(e.prazo_horas)>0) h += '<div class="col-prazo" title="Conta só o horário comercial">⏱ Prazo: '+Number(e.prazo_horas)+'h '+(PRAZO_MODO_CURTO[e.prazo_modo||'coluna']||'')+'</div>';
     if(totalEtapa !== 0){
@@ -4485,6 +4579,8 @@ function ligarDnD(){
         c.etapa_desde = new Date().toISOString(); // v153
         c.ultimo_contato = new Date().toISOString();
         await _salvar('crm_contatos', c);
+        try { pipAvisoMetrica(c, novaEtapa); } catch(_){} // v156
+        try { if(metricaEhClassificacao(metricaDaEtapa(etapaDe(novaEtapa)))) setTimeout(function(){ pipCarregarResponsaveis(true); }, 1500); } catch(_){}
         render();
       }
     });
@@ -14937,6 +15033,7 @@ async function excluirContato(id){
 // GERENCIAR ETAPAS
 // ============================================================
 function abrirGerenciarEtapas(){
+  if(!state.metricasPersCarregadas){ carregarMetricasPers().then(function(){ if(document.getElementById('stageMng')) renderGerenciarEtapas(); }); } // v156
   var h = '<h2>Gerenciar etapas do funil</h2>';
   h += '<p class="muted" style="font-size:12.5px;margin-bottom:14px">Renomeie, mude cor, adicione, remova ou reordene arrastando.'+(ehComercial()?' Ao lado do nome: o prazo em horas e o que ele mede (tempo na coluna, sem resposta ao cliente ou sem contato). Estourou, o cartão fica vermelho. Conta só o horário comercial. Vazio = sem prazo.':'')+'</p>';
   h += '<div class="stage-mng" id="stageMng"></div>';
@@ -14971,7 +15068,7 @@ function renderGerenciarEtapas(){
     if(ehComercial() && e.metrica !== undefined){ // v154
       var _m = metricaDaEtapa(e) || '';
       h += '<select class="met" title="O que esta coluna marca nas métricas" onchange="atualizarMetricaEtapa('+e.id+', this.value)">';
-      METRICAS_ETAPA.forEach(function(o){ h += '<option value="'+o[0]+'"'+(o[0]===_m?' selected':'')+'>'+(o[0]?o[1].split(' (')[0]:'Sem métrica')+'</option>'; });
+      h += metricaOpcoesHtml(_m, true); // v156
       h += '</select>';
       h += '<select class="vis" title="Quem vê esta coluna" onchange="atualizarVisivelEtapa('+e.id+', this.value)"><option value="todos"'+(e.visivel!=='gestao'?' selected':'')+'>Todos veem</option><option value="gestao"'+(e.visivel==='gestao'?' selected':'')+'>Só gestão</option></select>';
     }
@@ -15065,12 +15162,13 @@ async function atualizarNomeEtapa(id, nome){
   await _salvar('crm_etapas', e);
   toast('Nome atualizado');
 }
-async function atualizarMetricaEtapa(id, val){ // v154
+async function atualizarMetricaEtapa(id, val){ // v154/v156
   if(!ehComercial()) return;
+  if(val === '__nova'){ abrirNovaMetrica(id); return; }
   var e = etapaDe(id); if(!e) return;
   e.metrica = val || null;
   await _salvar('crm_etapas', e);
-  toast('“'+e.nome+'”: '+(val ? METRICAS_ETAPA.find(function(o){ return o[0]===val; })[1] : 'sem métrica'));
+  toast('“'+e.nome+'”: '+(val ? metricaNome(val) : 'sem métrica')+(metricaEhClassificacao(val) ? ' — mover o cliente para cá classifica o lead' : ''));
 }
 async function atualizarVisivelEtapa(id, val){ // v154
   if(!ehComercial()) return;
@@ -15082,16 +15180,18 @@ async function atualizarVisivelEtapa(id, val){ // v154
 // v154: "+ Nova coluna" no Pipeline
 function abrirNovaColuna(){
   if(!ehComercial()){ toast('Só admin e gestor criam colunas.'); return; }
+  if(!state.metricasPersCarregadas){ carregarMetricasPers().then(abrirNovaColuna); return; } // v156
   var h = '<h2>Nova coluna</h2>';
   h += '<div class="field"><label>Nome</label><input id="nc_nome" placeholder="Ex.: Aguardando documentos" maxlength="60"></div>';
   h += '<div class="row2"><div class="field"><label>Cor</label><input type="color" id="nc_cor" value="#38bdf8" style="height:40px;padding:4px"></div>';
   h += '<div class="field"><label>Prazo (horas, horário comercial)</label><input type="number" id="nc_prazo" min="0" step="1" placeholder="sem prazo"></div></div>';
   h += '<div class="field"><label>O prazo mede</label><select id="nc_pmodo">'; PRAZO_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'">'+o[1]+'</option>'; }); h += '</select></div>'; // v155
   h += '<div class="row2"><div class="field"><label>Quem vê</label><select id="nc_vis"><option value="todos">Todos (atendentes também)</option><option value="gestao">Só admin e gestor</option></select></div>';
-  h += '<div class="field"><label>Marca qual métrica</label><select id="nc_met">';
-  METRICAS_ETAPA.forEach(function(o){ h += '<option value="'+o[0]+'">'+o[1]+'</option>'; });
+  h += '<div class="field"><label>Marca qual métrica</label><select id="nc_met" onchange="var x=document.getElementById(\'nc_met_nova\'); if(x) x.style.display=(this.value===\'__nova\')?\'\':\'none\'">';
+  h += metricaOpcoesHtml('', false); // v156
   h += '</select></div></div>';
-  h += '<p class="muted" style="font-size:12px;line-height:1.5">Ex.: uma coluna “Venda realizada” com a métrica <b>Venda</b> faz os clientes nela contarem como venda na Gestão e no Desempenho. A coluna entra no fim do funil; dá para reordenar em Editar etapas.</p>';
+  h += '<div class="field" id="nc_met_nova" style="display:none"><label>Nome da nova métrica</label><input id="nc_met_nome" maxlength="40" placeholder="Ex.: Proposta enviada"></div>';
+  h += '<p class="muted" style="font-size:12px;line-height:1.5">Ex.: uma coluna “Venda realizada” com a métrica <b>Venda</b> conta como venda; uma coluna “SQL” com a métrica <b>SQL</b> classifica o lead como SQL para o vendedor responsável ao mover o cliente para ela. Leads contam sozinhos quando o cliente chega. A coluna entra no fim do funil; dá para reordenar em Editar etapas.</p>';
   h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="salvarNovaColuna()">Criar coluna</button></div>';
   abrirModal(h);
   setTimeout(function(){ var el = document.getElementById('nc_nome'); if(el) el.focus(); }, 50);
@@ -15103,7 +15203,9 @@ async function salvarNovaColuna(){
   var prazo = String(val('nc_prazo')||'').trim(); prazo = prazo ? Math.round(Number(prazo)) : null;
   if(prazo !== null && (!isFinite(prazo) || prazo <= 0 || prazo > 8760)) prazo = null;
   var maxOrdem = state.etapas.reduce(function(m, e){ return Math.max(m, Number(e.ordem)||0); }, -1);
-  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: val('nc_met') || null, visivel: val('nc_vis') === 'gestao' ? 'gestao' : 'todos' };
+  var _met = val('nc_met') || null;
+  if(_met === '__nova'){ var _nm = await criarMetricaPers(val('nc_met_nome')); if(!_nm) return; _met = 'pers:'+_nm.id; } // v156
+  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: val('nc_vis') === 'gestao' ? 'gestao' : 'todos' };
   var salvo = await _salvar('crm_etapas', e);
   if(!salvo){ toast('Não foi possível criar a coluna.'); return; }
   state.etapas.push(e);
