@@ -1527,9 +1527,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v158';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-28T18:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v158-20261128-190500';      // identificador único e crescente do build
+var APP_VERSION  = 'v159';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-28T19:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v159-20261128-193000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1540,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v159', data:'2026-11-28T19:30:00Z', itens:[
+    'Nova visibilidade de coluna “Vendedor assumido”: nela o atendente só vê os clientes que são dele (nem os sem responsável). Continuam as opções “Todos veem” e “Só gestão”.',
+    'Privacidade entre vendedores: o atendente deixa de ver clientes de outro vendedor também na aba Contatos (e arquivados), na busca, nas Tarefas, na Agenda e na lista de contatos ao criar tarefa. Admin e gestor continuam vendo tudo.'
+  ]},
   { versao:'v158', data:'2026-11-28T18:00:00Z', itens:[
     'Fim do contato duplicado: quando chega um número novo, o banco cria UM contato só, mesmo com vários CRMs abertos ao mesmo tempo (antes cada tela podia criar o seu, e o mesmo cliente virava 2–4 cartões no Pipeline).',
     'Etapa ao vivo: mudou a etapa (ou nome, negócio, cidade) de um cliente em qualquer tela, o Pipeline e o chat das outras pessoas atualizam na hora, sem recarregar.'
@@ -4229,6 +4233,7 @@ function filtrados(incluirArquivados){
   var q = state.busca.toLowerCase().trim();
   // .76: por padrão exclui arquivados (Pipeline). A tela Contatos passa true e os inclui (com etiqueta).
   var lista = incluirArquivados ? state.contatos.slice() : state.contatos.filter(function(c){ return !c.arquivado; });
+  if(!pipVeTodos()) lista = lista.filter(contatoVisivelParaMim); // v159
   if(state.filtroPipeline && state.filtroPipeline !== 'Todos'){
     lista = lista.filter(function(c){ return c.negocio === state.filtroPipeline; });
   }
@@ -4243,6 +4248,15 @@ function filtrados(incluirArquivados){
 // as conversas dos outros). Mapa contato_id -> user_id (null = sem responsável).
 var PIP = { resp:null, respEm:0, carregando:false, limite:{}, POR_COLUNA:50 };
 function pipVeTodos(){ return souAdmin() || souGestor(); }
+// v159: o atendente vê só os clientes dele e os sem responsável (o responsável vem do servidor, v149)
+function contatoVisivelParaMim(c){
+  if(pipVeTodos()) return true;
+  if(c == null) return true;
+  var id = (typeof c === 'object') ? c.id : c;
+  if(!PIP.resp){ pipCarregarResponsaveis(false); return false; }
+  var r = pipResponsavelDe(id), eu = state.usuario && state.usuario.id ? String(state.usuario.id) : null;
+  return !r || String(r) === eu;
+}
 async function pipCarregarResponsaveis(forcar){
   if(PIP.carregando || !sb) return;
   if(!forcar && PIP.resp && (Date.now() - PIP.respEm) < 60000) return;
@@ -4254,7 +4268,7 @@ async function pipCarregarResponsaveis(forcar){
       var d = r.data; if(typeof d === 'string'){ try { d = JSON.parse(d); } catch(_){ d = {}; } }
       var m = {}; Object.keys(d || {}).forEach(function(k){ m[k] = d[k] || null; });
       PIP.resp = m; PIP.respEm = Date.now();
-      if(state.tab === 'pipeline') render();
+      if(['pipeline','contatos','tarefas','agenda'].indexOf(state.tab) >= 0) render(); // v159
     } else if(r && r.error){ console.warn('pipeline responsaveis:', r.error.message); }
   } catch(e){ console.warn('pipeline responsaveis:', e && e.message); }
   finally { PIP.carregando = false; }
@@ -4363,12 +4377,14 @@ function viewPipelinePage(){
   // v149: agrupa por etapa numa passada; etapa apagada/inválida -> primeira coluna
   var _etapaOk = {}; state.etapas.forEach(function(e){ _etapaOk[e.id] = true; });
   var _etapaOculta = {}; state.etapas.forEach(function(e){ if(!etapaVisivel(e)) _etapaOculta[e.id] = true; }); // v154
+  var _etapaSoDono = {}; if(!pipVeTodos()) state.etapas.forEach(function(e){ if(e.visivel === 'vendedor') _etapaSoDono[e.id] = true; }); // v159
   var _primeira = state.etapas[0] ? state.etapas[0].id : null;
   var porEtapa = {};
   for(var g=0; g<lista.length; g++){
     var cg = lista[g];
     var eid = _etapaOk[cg.etapa_id] ? cg.etapa_id : _primeira;
-    if(_etapaOculta[eid]) continue; // v154: coluna só da gestão
+    if(_etapaOculta[eid]) continue; // v154
+    if(_etapaSoDono[eid] && String(pipResponsavelDe(cg.id) || '') !== String(meuId || '')) continue; // v159: só os do próprio vendedor: coluna só da gestão
     (porEtapa[eid] = porEtapa[eid] || []).push(cg);
   }
   function _quando(c){ return Date.parse(c.ultimo_contato || c.criado_em || 0) || 0; }
@@ -4386,7 +4402,7 @@ function viewPipelinePage(){
     var totalEtapa = 0;
     for(var st=0;st<cards.length;st++){ totalEtapa += (valMap[cards[st].id]||0); }
     h += '<div class="col"><div class="col-head"><span class="dotc" style="background:'+e.cor+'"></span>';
-    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
+    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(e.visivel==='vendedor'?'<span class="col-oculta-tag" title="Cada vendedor vê só os clientes dele nesta coluna">👤</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
     h += '<span class="col-count">'+cards.length+'</span>'+(_atrCol ? '<span class="col-atras" title="Cartões com o prazo estourado">'+_atrCol+' atrasado'+(_atrCol>1?'s':'')+'</span>' : '')+'</div>'; // v155
     if(Number(e.prazo_horas)>0) h += '<div class="col-prazo" title="Conta só o horário comercial">⏱ Prazo: '+Number(e.prazo_horas)+'h '+(PRAZO_MODO_CURTO[e.prazo_modo||'coluna']||'')+'</div>';
     if(totalEtapa !== 0){
@@ -7662,6 +7678,7 @@ async function abrirConversaContato(cid){
 // CONTATOS
 // ============================================================
 function viewContatos(){
+  if(!pipVeTodos() && !PIP.resp){ pipCarregarResponsaveis(false); return pheaderHtml('Contatos') + '<div class="empty" style="padding:30px">Carregando seus clientes…</div>'; } // v159
   if(state.verArquivados){ return viewContatosArquivados(); } // .76
   var baseLista = filtrados(true); // .76 opção (b): inclui arquivados (com etiqueta); Pipeline continua excluindo
   // .76: filtro por cidade (não inventa cidades; "Sem cidade" agrupa os sem cidade cadastrada)
@@ -7693,7 +7710,7 @@ function viewContatos(){
   h += '<option value="__sem__"'+(fcid==='__sem__'?' selected':'')+'>Sem cidade</option>';
   h += '</select>';
   h += '<div style="flex:1"></div>';
-  var nArq = (state.contatos||[]).filter(function(c){return c.arquivado;}).length;
+  var nArq = (state.contatos||[]).filter(function(c){return c.arquivado && contatoVisivelParaMim(c);}).length; // v159
   h += '<button class="btn ghost sm" onclick="arqVerArquivados(true)">'+icon('package',13)+' Arquivados'+(nArq?(' ('+nArq+')'):'')+'</button>';
   h += '<button class="btn ghost sm" onclick="abrirArquivamento()">'+icon('package',13)+' Arquivar em massa</button>';
   h += '<button class="btn sm" onclick="editarContato()">+ Novo contato</button>';
@@ -7728,7 +7745,7 @@ function filtrarCidadeContatos(v){ state.filtroCidadeContatos = v; render(); }
 function arqVerArquivados(v){ state.verArquivados = !!v; if(!v){ state.arqRestSel={}; state.arqRestOrdem=[]; } render(); }
 // .76: tela de contatos arquivados comercialmente (continuam acessíveis aqui) + restauração em lote
 function viewContatosArquivados(){
-  var lista = (state.contatos||[]).filter(function(c){ return c.arquivado; });
+  var lista = (state.contatos||[]).filter(function(c){ return c.arquivado && contatoVisivelParaMim(c); }); // v159
   // ordena por data de arquivamento (mais recente primeiro); sem data por último
   lista = lista.slice().sort(function(a,b){
     var ta=a.arquivado_em?new Date(a.arquivado_em).getTime():0, tb=b.arquivado_em?new Date(b.arquivado_em).getTime():0;
@@ -9146,6 +9163,7 @@ function editarAutomacao(id, contatoIdPreSelecionado){
   h += '<option value="">— Sem contato específico —</option>';
   for(var i=0;i<state.contatos.length;i++){
     var c = state.contatos[i];
+    if(c.id !== contatoAtivo && !contatoVisivelParaMim(c)) continue; // v159
     h += '<option value="'+c.id+'"'+(c.id===contatoAtivo?' selected':'')+'>'+esc(c.nome)+'</option>';
   }
   h += '</select></div>';
@@ -12568,7 +12586,8 @@ function agruparTarefas(){
   var semanaFim = new Date(hojeIni); semanaFim.setDate(semanaFim.getDate()+7);
 
   var vencidas = [], hoje = [], amanha = [], estaSemana = [], futuras = [], concluidas = [];
-  var pend = state.tarefas.filter(function(t){ return !t.concluida; });
+  var _vis = function(t){ return !t.contato_id || contatoVisivelParaMim(t.contato_id); }; // v159
+  var pend = state.tarefas.filter(function(t){ return !t.concluida && _vis(t); });
   pend.sort(function(a,b){ return new Date(a.vence_em) - new Date(b.vence_em); });
   for(var i=0;i<pend.length;i++){
     var t = pend[i];
@@ -12579,7 +12598,7 @@ function agruparTarefas(){
     else if(v < semanaFim) estaSemana.push(t);
     else futuras.push(t);
   }
-  concluidas = state.tarefas.filter(function(t){ return t.concluida; })
+  concluidas = state.tarefas.filter(function(t){ return t.concluida && _vis(t); })
     .sort(function(a,b){ return new Date(b.concluida_em||b.vence_em) - new Date(a.concluida_em||a.vence_em); })
     .slice(0, 20);
   return { vencidas:vencidas, hoje:hoje, amanha:amanha, estaSemana:estaSemana, futuras:futuras, concluidas:concluidas };
@@ -12741,7 +12760,9 @@ async function carregarAgendamentos(forcar){
 }
 function agendamentosFiltrados(){
   var f = state.agendaFiltros || {};
+  var _eu = state.usuario && state.usuario.id ? String(state.usuario.id) : '';
   return (state.agendamentos||[]).filter(function(a){
+    if(!pipVeTodos() && String(a.vendedor_id||'') !== _eu && !(a.contato_id && contatoVisivelParaMim(a.contato_id))) return false; // v159
     if(f.data && a.data_compromisso !== f.data) return false;
     if(f.cidade && (a.cidade||'') !== f.cidade) return false;
     if(f.negocio && (a.negocio||'') !== f.negocio) return false;
@@ -14087,6 +14108,7 @@ function editarTarefa(id, contatoId){
   var contatoAtivo = (t && t.contato_id) || contatoId || null;
   for(var i=0;i<state.contatos.length;i++){
     var c = state.contatos[i];
+    if(c.id !== contatoAtivo && !contatoVisivelParaMim(c)) continue; // v159
     h += '<option value="'+c.id+'"'+(c.id===contatoAtivo?' selected':'')+'>'+esc(c.nome)+'</option>';
   }
   h += '</select></div>';
@@ -15133,7 +15155,7 @@ function renderGerenciarEtapas(){
       h += '<select class="met" title="O que esta coluna marca nas métricas" onchange="atualizarMetricaEtapa('+e.id+', this.value)">';
       h += metricaOpcoesHtml(_m, true); // v156
       h += '</select>';
-      h += '<select class="vis" title="Quem vê esta coluna" onchange="atualizarVisivelEtapa('+e.id+', this.value)"><option value="todos"'+(e.visivel!=='gestao'?' selected':'')+'>Todos veem</option><option value="gestao"'+(e.visivel==='gestao'?' selected':'')+'>Só gestão</option></select>';
+      h += '<select class="vis" title="Quem vê esta coluna" onchange="atualizarVisivelEtapa('+e.id+', this.value)"><option value="todos"'+((e.visivel!=='gestao'&&e.visivel!=='vendedor')?' selected':'')+'>Todos veem</option><option value="vendedor"'+(e.visivel==='vendedor'?' selected':'')+'>Vendedor assumido</option><option value="gestao"'+(e.visivel==='gestao'?' selected':'')+'>Só gestão</option></select>'; // v159
     }
     h += '<span class="cnt">'+cnt+'</span>';
     h += '<button class="del" onclick="pedirExcluirEtapa('+e.id+')" title="Excluir">'+icon('trash',14)+'</button>';
@@ -15236,9 +15258,9 @@ async function atualizarMetricaEtapa(id, val){ // v154/v156
 async function atualizarVisivelEtapa(id, val){ // v154
   if(!ehComercial()) return;
   var e = etapaDe(id); if(!e) return;
-  e.visivel = (val === 'gestao') ? 'gestao' : 'todos';
+  e.visivel = (val === 'gestao' || val === 'vendedor') ? val : 'todos'; // v159
   await _salvar('crm_etapas', e);
-  toast('“'+e.nome+'”: '+(e.visivel==='gestao' ? 'só admin e gestor veem' : 'todos veem'));
+  toast('“'+e.nome+'”: '+(e.visivel==='gestao' ? 'só admin e gestor veem' : e.visivel==='vendedor' ? 'cada vendedor vê só os clientes dele' : 'todos veem'));
 }
 // v154: "+ Nova coluna" no Pipeline
 function abrirNovaColuna(){
@@ -15249,7 +15271,7 @@ function abrirNovaColuna(){
   h += '<div class="row2"><div class="field"><label>Cor</label><input type="color" id="nc_cor" value="#38bdf8" style="height:40px;padding:4px"></div>';
   h += '<div class="field"><label>Prazo (horas, horário comercial)</label><input type="number" id="nc_prazo" min="0" step="1" placeholder="sem prazo"></div></div>';
   h += '<div class="field"><label>O prazo mede</label><select id="nc_pmodo">'; PRAZO_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'">'+o[1]+'</option>'; }); h += '</select></div>'; // v155
-  h += '<div class="row2"><div class="field"><label>Quem vê</label><select id="nc_vis"><option value="todos">Todos (atendentes também)</option><option value="gestao">Só admin e gestor</option></select></div>';
+  h += '<div class="row2"><div class="field"><label>Quem vê</label><select id="nc_vis"><option value="todos">Todos (atendentes também)</option><option value="vendedor">Vendedor assumido (cada um vê só os seus)</option><option value="gestao">Só admin e gestor</option></select></div>';
   h += '<div class="field"><label>Marca qual métrica</label><select id="nc_met" onchange="var x=document.getElementById(\'nc_met_nova\'); if(x) x.style.display=(this.value===\'__nova\')?\'\':\'none\'">';
   h += metricaOpcoesHtml('', false); // v156
   h += '</select></div></div>';
@@ -15268,7 +15290,7 @@ async function salvarNovaColuna(){
   var maxOrdem = state.etapas.reduce(function(m, e){ return Math.max(m, Number(e.ordem)||0); }, -1);
   var _met = val('nc_met') || null;
   if(_met === '__nova'){ var _nm = await criarMetricaPers(val('nc_met_nome')); if(!_nm) return; _met = 'pers:'+_nm.id; } // v156
-  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: val('nc_vis') === 'gestao' ? 'gestao' : 'todos' };
+  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: (val('nc_vis') === 'gestao' || val('nc_vis') === 'vendedor') ? val('nc_vis') : 'todos' }; // v159
   var salvo = await _salvar('crm_etapas', e);
   if(!salvo){ toast('Não foi possível criar a coluna.'); return; }
   state.etapas.push(e);
