@@ -1529,7 +1529,7 @@ var INSTANCIA_PADRAO = 'teste';
 // ============================================================
 var APP_VERSION  = 'v159';                      // rótulo curto exibido: "Prado Chat v128"
 var APP_BUILT_AT = '2026-11-28T19:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v159-20261128-193000';      // identificador único e crescente do build
+var APP_BUILD    = 'v159-20261128-194500';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1541,7 +1541,7 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
   { versao:'v159', data:'2026-11-28T19:30:00Z', itens:[
-    'Nova visibilidade de coluna “Vendedor assumido”: nela o atendente só vê os clientes que são dele (nem os sem responsável). Continuam as opções “Todos veem” e “Só gestão”.',
+    'Saiu a opção “Quem vê” das colunas: a regra agora é fixa — admin e gestor veem tudo; o vendedor vê os clientes dele e os sem responsável.',
     'Privacidade entre vendedores: o atendente deixa de ver clientes de outro vendedor também na aba Contatos (e arquivados), na busca, nas Tarefas, na Agenda e na lista de contatos ao criar tarefa. Admin e gestor continuam vendo tudo.'
   ]},
   { versao:'v158', data:'2026-11-28T18:00:00Z', itens:[
@@ -3089,7 +3089,7 @@ function metricaDaEtapa(e){
 }
 function etapaMarcaVenda(e){ return metricaDaEtapa(e) === 'venda'; }
 function etapaMarcaPerda(e){ return metricaDaEtapa(e) === 'perdido'; }
-function etapaVisivel(e){ return !e || e.visivel !== 'gestao' || ehComercial(); }
+function etapaVisivel(e){ return true; } // v159: sem opção de visibilidade por coluna — gestão vê tudo; vendedor vê os dele e os sem responsável
 function etapasVisiveis(){ return (state.etapas||[]).filter(etapaVisivel); }
 function etapasGanhoIds(){ var ids=[]; for(var i=0;i<state.etapas.length;i++){ if(etapaMarcaVenda(state.etapas[i])) ids.push(String(state.etapas[i].id)); } return ids; } // text[] p/ RPC (não presume bigint)
 function fmtDuracao(seg){ if(seg==null) return '—'; seg=Math.round(Number(seg)); var m=Math.floor(seg/60), s=seg%60; if(m<60) return m+'m '+(s<10?'0':'')+s+'s'; var hh=Math.floor(m/60); m=m%60; return hh+'h '+(m<10?'0':'')+m+'m'; }
@@ -4377,14 +4377,12 @@ function viewPipelinePage(){
   // v149: agrupa por etapa numa passada; etapa apagada/inválida -> primeira coluna
   var _etapaOk = {}; state.etapas.forEach(function(e){ _etapaOk[e.id] = true; });
   var _etapaOculta = {}; state.etapas.forEach(function(e){ if(!etapaVisivel(e)) _etapaOculta[e.id] = true; }); // v154
-  var _etapaSoDono = {}; if(!pipVeTodos()) state.etapas.forEach(function(e){ if(e.visivel === 'vendedor') _etapaSoDono[e.id] = true; }); // v159
   var _primeira = state.etapas[0] ? state.etapas[0].id : null;
   var porEtapa = {};
   for(var g=0; g<lista.length; g++){
     var cg = lista[g];
     var eid = _etapaOk[cg.etapa_id] ? cg.etapa_id : _primeira;
-    if(_etapaOculta[eid]) continue; // v154
-    if(_etapaSoDono[eid] && String(pipResponsavelDe(cg.id) || '') !== String(meuId || '')) continue; // v159: só os do próprio vendedor: coluna só da gestão
+    if(_etapaOculta[eid]) continue; // v154: coluna só da gestão
     (porEtapa[eid] = porEtapa[eid] || []).push(cg);
   }
   function _quando(c){ return Date.parse(c.ultimo_contato || c.criado_em || 0) || 0; }
@@ -4402,7 +4400,7 @@ function viewPipelinePage(){
     var totalEtapa = 0;
     for(var st=0;st<cards.length;st++){ totalEtapa += (valMap[cards[st].id]||0); }
     h += '<div class="col"><div class="col-head"><span class="dotc" style="background:'+e.cor+'"></span>';
-    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(e.visivel==='vendedor'?'<span class="col-oculta-tag" title="Cada vendedor vê só os clientes dele nesta coluna">👤</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
+    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
     h += '<span class="col-count">'+cards.length+'</span>'+(_atrCol ? '<span class="col-atras" title="Cartões com o prazo estourado">'+_atrCol+' atrasado'+(_atrCol>1?'s':'')+'</span>' : '')+'</div>'; // v155
     if(Number(e.prazo_horas)>0) h += '<div class="col-prazo" title="Conta só o horário comercial">⏱ Prazo: '+Number(e.prazo_horas)+'h '+(PRAZO_MODO_CURTO[e.prazo_modo||'coluna']||'')+'</div>';
     if(totalEtapa !== 0){
@@ -15155,7 +15153,6 @@ function renderGerenciarEtapas(){
       h += '<select class="met" title="O que esta coluna marca nas métricas" onchange="atualizarMetricaEtapa('+e.id+', this.value)">';
       h += metricaOpcoesHtml(_m, true); // v156
       h += '</select>';
-      h += '<select class="vis" title="Quem vê esta coluna" onchange="atualizarVisivelEtapa('+e.id+', this.value)"><option value="todos"'+((e.visivel!=='gestao'&&e.visivel!=='vendedor')?' selected':'')+'>Todos veem</option><option value="vendedor"'+(e.visivel==='vendedor'?' selected':'')+'>Vendedor assumido</option><option value="gestao"'+(e.visivel==='gestao'?' selected':'')+'>Só gestão</option></select>'; // v159
     }
     h += '<span class="cnt">'+cnt+'</span>';
     h += '<button class="del" onclick="pedirExcluirEtapa('+e.id+')" title="Excluir">'+icon('trash',14)+'</button>';
@@ -15271,7 +15268,7 @@ function abrirNovaColuna(){
   h += '<div class="row2"><div class="field"><label>Cor</label><input type="color" id="nc_cor" value="#38bdf8" style="height:40px;padding:4px"></div>';
   h += '<div class="field"><label>Prazo (horas, horário comercial)</label><input type="number" id="nc_prazo" min="0" step="1" placeholder="sem prazo"></div></div>';
   h += '<div class="field"><label>O prazo mede</label><select id="nc_pmodo">'; PRAZO_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'">'+o[1]+'</option>'; }); h += '</select></div>'; // v155
-  h += '<div class="row2"><div class="field"><label>Quem vê</label><select id="nc_vis"><option value="todos">Todos (atendentes também)</option><option value="vendedor">Vendedor assumido (cada um vê só os seus)</option><option value="gestao">Só admin e gestor</option></select></div>';
+  h += '<div>';
   h += '<div class="field"><label>Marca qual métrica</label><select id="nc_met" onchange="var x=document.getElementById(\'nc_met_nova\'); if(x) x.style.display=(this.value===\'__nova\')?\'\':\'none\'">';
   h += metricaOpcoesHtml('', false); // v156
   h += '</select></div></div>';
@@ -15290,7 +15287,7 @@ async function salvarNovaColuna(){
   var maxOrdem = state.etapas.reduce(function(m, e){ return Math.max(m, Number(e.ordem)||0); }, -1);
   var _met = val('nc_met') || null;
   if(_met === '__nova'){ var _nm = await criarMetricaPers(val('nc_met_nome')); if(!_nm) return; _met = 'pers:'+_nm.id; } // v156
-  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: (val('nc_vis') === 'gestao' || val('nc_vis') === 'vendedor') ? val('nc_vis') : 'todos' }; // v159
+  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: 'todos' };
   var salvo = await _salvar('crm_etapas', e);
   if(!salvo){ toast('Não foi possível criar a coluna.'); return; }
   state.etapas.push(e);
