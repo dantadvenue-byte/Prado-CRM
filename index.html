@@ -442,6 +442,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
 .card .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .card .valor{color:var(--accent2);font-weight:700;font-size:12.5px;text-shadow:0 0 6px rgba(163,230,53,.25);font-variant-numeric:tabular-nums}
 .card-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.pill.resp-vend{font-size:11px;font-weight:600;cursor:pointer;border:1px solid transparent}
+.pill.resp-vend:hover{filter:brightness(1.15);border-color:currentColor}
+.pill.resp-sem{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px dashed rgba(148,163,184,.5)}
 .iconbtn.assumir{border-color:rgba(163,230,53,.55);color:#d9f99d;background:rgba(101,163,13,.18)}
 .iconbtn.assumir:hover{background:rgba(101,163,13,.32)}
 .iconbtn{background:rgba(15,30,25,.6);border:1px solid var(--line);color:var(--muted);padding:5px 9px;border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
@@ -1529,9 +1532,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v161';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-30T16:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v161-20261130-160000';      // identificador único e crescente do build
+var APP_VERSION  = 'v162';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-30T18:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v162-20261130-183000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1542,6 +1545,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v162', data:'2026-11-30T18:30:00Z', itens:[
+    'Pipeline (admin e gestor): cada cartão mostra o vendedor responsável, com uma cor por vendedor; os sem dono aparecem como “Sem responsável”.',
+    'Clicar no nome abre Atribuir (sem dono) ou Transferir (já tem dono) — o gestor também pode atribuir e transferir.'
+  ]},
   { versao:'v161', data:'2026-11-30T16:00:00Z', itens:[
     'Em Gerenciar etapas (e em Nova coluna), cada coluna volta a ter “Quem vê”: Todos ou Só gestão. Coluna só da gestão some do Pipeline e das listas de etapa dos vendedores.',
     'Botão “Assumir” nos cartões do Pipeline: aparece para o vendedor nos clientes sem responsável que têm conversa; um clique e o lead é dele.'
@@ -4599,6 +4606,7 @@ function pipAtualizarRelogios(){
     var a = el.querySelector('.pip-st'); if(a) a.innerHTML = convStatusHtml(c);
     var b = el.querySelector('.pip-novas'); if(b) b.innerHTML = convNovasHtml(c);
     var ab = el.querySelector('.pip-assumir'); if(ab) ab.innerHTML = assumirBotaoHtml(c); // v161
+    var rp = el.querySelector('.pip-resp'); if(rp) rp.innerHTML = respCartaoHtml(c); // v162
   });
 }
 setInterval(function(){
@@ -4629,6 +4637,7 @@ function cardHtml(c, valorPronto){
   var h = '<div class="card'+(_atr?' atrasado':'')+'" draggable="true" data-id="'+c.id+'" title="'+esc(cardTituloHtml(c))+'">'; // v155
   h += '<div class="nome"><span>'+esc(c.nome)+'</span><span class="pip-novas">'+convNovasHtml(c)+'</span></div>';
   h += '<div class="meta">';
+  h += '<span class="pip-resp">'+respCartaoHtml(c)+'</span>'; // v162
   h += '<span class="pip-st">'+convStatusHtml(c)+'</span>'; // v155
   if(c.negocio) h += '<span class="pill tag-neg">'+esc(c.negocio)+'</span>';
   h += cidadeBadgeContatoHtml(c); // v139: cidade com cor (confirmada ou sugerida)
@@ -4640,6 +4649,23 @@ function cardHtml(c, valorPronto){
   h += '<span class="pip-assumir">'+assumirBotaoHtml(c)+'</span>'; // v161
   h += '</div></div>';
   return h;
+}
+// v162: vendedor responsável no cartão (só gestão)
+var _corVendCache = {};
+function corVendedor(uid){
+  if(_corVendCache[uid]) return _corVendCache[uid];
+  var h = 0, s = String(uid); for(var i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) >>> 0; }
+  var hue = h % 360;
+  return (_corVendCache[uid] = { bg: 'hsla('+hue+',70%,45%,.22)', fg: 'hsl('+hue+',85%,78%)' });
+}
+function respCartaoHtml(c){
+  if(!pipVeTodos() || !PIP.resp) return '';
+  var st = pipStatusDe(c.id); if(!st || !st.conv) return ''; // sem conversa: não há responsável possível
+  var r = pipResponsavelDe(c.id);
+  if(!r) return '<span class="pill resp-vend resp-sem" title="Clique para atribuir a um vendedor" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();atribuirConversa('+Number(st.conv)+')">👤 Sem responsável</span>';
+  var nome = String(usuarioNome(r) || 'Vendedor').trim().split(/\s+/)[0];
+  var cor = corVendedor(r);
+  return '<span class="pill resp-vend" style="background:'+cor.bg+';color:'+cor.fg+'" title="Responsável: '+esc(usuarioNome(r)||'')+' — clique para transferir" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();transferirConversa('+Number(st.conv)+')">👤 '+esc(nome)+'</span>';
 }
 // v161: botão Assumir (vendedor, cliente sem responsável e com conversa)
 function assumirBotaoHtml(c){
@@ -19711,7 +19737,7 @@ async function _assumirLegado(conv, convId){
 // M3: atribuição (admin) e transferência (responsável atual/admin). Abrem um modal com
 // seletor de vendedor + motivo e chamam os RPCs crm_conversa_atribuir / crm_conversa_transferir.
 function atribuirConversa(convId){
-  if(!souAdmin()){ toast('Apenas administradores atribuem conversas'); return; }
+  if(!ehComercial()){ toast('Apenas admin e gestor atribuem conversas'); return; } // v162
   modalAtribuicao(convId, 'atribuir');
 }
 function transferirConversa(convId){ modalAtribuicao(convId, 'transferir'); }
@@ -19745,6 +19771,7 @@ async function confirmarAtribuicao(convId, modo){
     if(d && d.ok===false){ toast('Não permitido: '+(d.erro||'')); return; }
     var conv=null; for(var i=0;i<state.conversas.length;i++){ if(state.conversas[i].id===convId){ conv=state.conversas[i]; break; } }
     if(conv){ conv.assigned_user_id = para; }
+    try { if(conv && conv.contato_id && PIP.resp) PIP.resp[String(conv.contato_id)] = para; if(state.tab === 'pipeline') pipAtualizarRelogios(); } catch(_){} // v162
     fecharModal();
     toast(modo==='atribuir' ? 'Conversa atribuída' : 'Conversa transferida');
     renderListaConversas();

@@ -1,0 +1,1 @@
+-- v162 (aplicado): crm_conversa_atribuir / crm_conversa_transferir aceitam admin OU gestor (antes só admin)
