@@ -1534,7 +1534,7 @@ var INSTANCIA_PADRAO = 'teste';
 // ============================================================
 var APP_VERSION  = 'v162';                      // rótulo curto exibido: "Prado Chat v128"
 var APP_BUILT_AT = '2026-11-30T18:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v162-20261130-183000';      // identificador único e crescente do build
+var APP_BUILD    = 'v162-20261130-184500';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -4654,8 +4654,10 @@ function cardHtml(c, valorPronto){
 var _corVendCache = {};
 function corVendedor(uid){
   if(_corVendCache[uid]) return _corVendCache[uid];
-  var h = 0, s = String(uid); for(var i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) >>> 0; }
-  var hue = h % 360;
+  var HUES = [200, 140, 280, 35, 330, 175, 60, 250, 10, 100];
+  var ids = (state.usuarios || []).map(function(u){ return String(u.id); }).sort();
+  var idx = ids.indexOf(String(uid)); if(idx < 0){ var h = 0, s = String(uid); for(var i = 0; i < s.length; i++){ h = (h * 31 + s.charCodeAt(i)) >>> 0; } idx = h; }
+  var hue = HUES[idx % HUES.length]; // cores bem diferentes entre vendedores
   return (_corVendCache[uid] = { bg: 'hsla('+hue+',70%,45%,.22)', fg: 'hsl('+hue+',85%,78%)' });
 }
 function respCartaoHtml(c){
