@@ -1,0 +1,4 @@
+-- v160 (aplicado): crm_vendedor_assumir_ao_mover(p_contato) — atendente que muda a etapa de cliente sem
+-- responsável assume a conversa mais recente (update condicional = só o primeiro); registro em crm_atendimento_hist.
+-- Também em 30/11: 345 contatos (não arquivados, fora de Lead Novo/Venda Realizada/Perdido/Visita agendada)
+-- levados para Lead Novo. Backup: backup_20261130.contatos_para_lead_novo (id, etapa_id, etapa_desde...).

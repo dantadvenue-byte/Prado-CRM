@@ -1527,9 +1527,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v159';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-28T19:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v159-20261128-194500';      // identificador único e crescente do build
+var APP_VERSION  = 'v160';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-30T15:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v160-20261130-150000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1540,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v160', data:'2026-11-30T15:00:00Z', itens:[
+    'O vendedor assume o lead ao mudar a etapa de um cliente sem responsável — arrastando no Pipeline, pelo botão de etapa do chat ou pelo painel do cliente. Admin e gestor movem sem assumir.',
+    'Se dois vendedores mexerem no mesmo cliente ao mesmo tempo, só o primeiro assume. A troca fica no histórico de atendimento.'
+  ]},
   { versao:'v159', data:'2026-11-28T19:30:00Z', itens:[
     'Saiu a opção “Quem vê” das colunas: a regra agora é fixa — admin e gestor veem tudo; o vendedor vê os clientes dele e os sem responsável.',
     'Privacidade entre vendedores: o atendente deixa de ver clientes de outro vendedor também na aba Contatos (e arquivados), na busca, nas Tarefas, na Agenda e na lista de contatos ao criar tarefa. Admin e gestor continuam vendo tudo.'
@@ -4248,6 +4252,26 @@ function filtrados(incluirArquivados){
 // as conversas dos outros). Mapa contato_id -> user_id (null = sem responsável).
 var PIP = { resp:null, respEm:0, carregando:false, limite:{}, POR_COLUNA:50 };
 function pipVeTodos(){ return souAdmin() || souGestor(); }
+// v160: vendedor que muda a etapa de um cliente sem responsável passa a ser o responsável
+async function pipAssumirAoMover(c){
+  try {
+    if(!c || !sb || !state.usuario || state.usuario.role !== 'atendente') return;
+    var r = await sb.rpc('crm_vendedor_assumir_ao_mover', { p_contato: c.id });
+    if(r.error){ console.warn('assumir ao mover:', r.error.message); return; }
+    var d = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data;
+    if(d && d.assumiu){
+      var eu = state.usuario.id;
+      var cv = state.conversasById ? state.conversasById[String(d.conversa)] : null;
+      if(cv) cv.assigned_user_id = eu;
+      if(state.conversaAtiva && String(state.conversaAtiva.id) === String(d.conversa)) state.conversaAtiva.assigned_user_id = eu;
+      if(PIP.resp) PIP.resp[String(c.id)] = eu;
+      toast('Você assumiu o lead de '+(c.nome || 'cliente')+' ✓');
+    } else if(d && d.motivo === 'outro_assumiu_antes'){
+      toast('Outro vendedor assumiu este cliente antes.');
+      pipCarregarResponsaveis(true);
+    }
+  } catch(e){ console.warn('assumir ao mover:', e && e.message); }
+}
 // v159: o atendente vê só os clientes dele e os sem responsável (o responsável vem do servidor, v149)
 function contatoVisivelParaMim(c){
   if(pipVeTodos()) return true;
@@ -4634,6 +4658,7 @@ function ligarDnD(){
           abrirFormAgendamento(id, novaEtapa);
           return;
         }
+        await pipAssumirAoMover(c); // v160: antes de salvar (a classificação da coluna conta para quem assumiu)
         c.etapa_id = novaEtapa;
         c.etapa_desde = new Date().toISOString(); // v153
         c.ultimo_contato = new Date().toISOString();
@@ -5866,6 +5891,7 @@ async function moverParaEtapaChat(contatoId, etapaId){
 async function aplicarEtapa(contatoId, etapaId, motivoPerda){
   var c = contatoDe(contatoId);
   if(!c) return;
+  if(c.etapa_id !== etapaId) await pipAssumirAoMover(c); // v160
   c.etapa_id = etapaId;
   c.etapa_desde = new Date().toISOString(); // v153
   var patch = {etapa_id: etapaId};
@@ -15045,6 +15071,7 @@ async function salvarContatoWP(id){
     abrirFormAgendamento(id, novaEtapa);
     return;
   }
+  if(novaEtapa !== etapaAnterior) await pipAssumirAoMover(c); // v160
   c.etapa_id = novaEtapa;
   c.etapa_desde = new Date().toISOString(); // v153
   await _salvar('crm_contatos', c);
