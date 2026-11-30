@@ -441,7 +441,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
 
 .card .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .card .valor{color:var(--accent2);font-weight:700;font-size:12.5px;text-shadow:0 0 6px rgba(163,230,53,.25);font-variant-numeric:tabular-nums}
-.card-actions{display:flex;gap:6px;margin-top:12px}
+.card-actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.iconbtn.assumir{border-color:rgba(163,230,53,.55);color:#d9f99d;background:rgba(101,163,13,.18)}
+.iconbtn.assumir:hover{background:rgba(101,163,13,.32)}
 .iconbtn{background:rgba(15,30,25,.6);border:1px solid var(--line);color:var(--muted);padding:5px 9px;border-radius:8px;font-size:12px;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
 .iconbtn:hover{color:var(--ink);border-color:var(--accent);box-shadow:0 0 12px rgba(16,185,129,.15)}
 .iconbtn.wa:hover{color:#25d366;border-color:#25d366;box-shadow:0 0 12px rgba(37,211,102,.15)}
@@ -1527,9 +1529,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v160';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-30T15:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v160-20261130-150000';      // identificador único e crescente do build
+var APP_VERSION  = 'v161';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-11-30T16:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v161-20261130-160000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1540,6 +1542,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v161', data:'2026-11-30T16:00:00Z', itens:[
+    'Em Gerenciar etapas (e em Nova coluna), cada coluna volta a ter “Quem vê”: Todos ou Só gestão. Coluna só da gestão some do Pipeline e das listas de etapa dos vendedores.',
+    'Botão “Assumir” nos cartões do Pipeline: aparece para o vendedor nos clientes sem responsável que têm conversa; um clique e o lead é dele.'
+  ]},
   { versao:'v160', data:'2026-11-30T15:00:00Z', itens:[
     'O vendedor assume o lead ao mudar a etapa de um cliente sem responsável — arrastando no Pipeline, pelo botão de etapa do chat ou pelo painel do cliente. Admin e gestor movem sem assumir.',
     'Se dois vendedores mexerem no mesmo cliente ao mesmo tempo, só o primeiro assume. A troca fica no histórico de atendimento.'
@@ -3093,7 +3099,7 @@ function metricaDaEtapa(e){
 }
 function etapaMarcaVenda(e){ return metricaDaEtapa(e) === 'venda'; }
 function etapaMarcaPerda(e){ return metricaDaEtapa(e) === 'perdido'; }
-function etapaVisivel(e){ return true; } // v159: sem opção de visibilidade por coluna — gestão vê tudo; vendedor vê os dele e os sem responsável
+function etapaVisivel(e){ return !e || e.visivel !== 'gestao' || ehComercial(); } // v161: coluna “Só gestão” fica escondida dos vendedores
 function etapasVisiveis(){ return (state.etapas||[]).filter(etapaVisivel); }
 function etapasGanhoIds(){ var ids=[]; for(var i=0;i<state.etapas.length;i++){ if(etapaMarcaVenda(state.etapas[i])) ids.push(String(state.etapas[i].id)); } return ids; } // text[] p/ RPC (não presume bigint)
 function fmtDuracao(seg){ if(seg==null) return '—'; seg=Math.round(Number(seg)); var m=Math.floor(seg/60), s=seg%60; if(m<60) return m+'m '+(s<10?'0':'')+s+'s'; var hh=Math.floor(m/60); m=m%60; return hh+'h '+(m<10?'0':'')+m+'m'; }
@@ -4424,7 +4430,7 @@ function viewPipelinePage(){
     var totalEtapa = 0;
     for(var st=0;st<cards.length;st++){ totalEtapa += (valMap[cards[st].id]||0); }
     h += '<div class="col"><div class="col-head"><span class="dotc" style="background:'+e.cor+'"></span>';
-    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
+    h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
     h += '<span class="col-count">'+cards.length+'</span>'+(_atrCol ? '<span class="col-atras" title="Cartões com o prazo estourado">'+_atrCol+' atrasado'+(_atrCol>1?'s':'')+'</span>' : '')+'</div>'; // v155
     if(Number(e.prazo_horas)>0) h += '<div class="col-prazo" title="Conta só o horário comercial">⏱ Prazo: '+Number(e.prazo_horas)+'h '+(PRAZO_MODO_CURTO[e.prazo_modo||'coluna']||'')+'</div>';
     if(totalEtapa !== 0){
@@ -4592,6 +4598,7 @@ function pipAtualizarRelogios(){
     el.title = cardTituloHtml(c);
     var a = el.querySelector('.pip-st'); if(a) a.innerHTML = convStatusHtml(c);
     var b = el.querySelector('.pip-novas'); if(b) b.innerHTML = convNovasHtml(c);
+    var ab = el.querySelector('.pip-assumir'); if(ab) ab.innerHTML = assumirBotaoHtml(c); // v161
   });
 }
 setInterval(function(){
@@ -4630,8 +4637,40 @@ function cardHtml(c, valorPronto){
   h += '</div><div class="card-actions">';
   h += '<button class="iconbtn wa" onclick="event.stopPropagation();abrirConversaContato('+c.id+')">'+icon('chat',13)+' Chat</button>';
   h += '<button class="iconbtn" onclick="event.stopPropagation();abrirContato('+c.id+')">Abrir</button>';
+  h += '<span class="pip-assumir">'+assumirBotaoHtml(c)+'</span>'; // v161
   h += '</div></div>';
   return h;
+}
+// v161: botão Assumir (vendedor, cliente sem responsável e com conversa)
+function assumirBotaoHtml(c){
+  if(!state.usuario || state.usuario.role !== 'atendente') return '';
+  if(!PIP.resp || pipResponsavelDe(c.id)) return '';
+  if(!pipStatusDe(c.id)) return ''; // sem conversa: não há o que assumir
+  return '<button class="iconbtn assumir" draggable="false" onmousedown="event.stopPropagation()" onclick="event.stopPropagation();assumirPeloCartao('+c.id+', this)">'+icon('user_check',13)+' Assumir</button>';
+}
+async function assumirPeloCartao(cid, btn){
+  var c = contatoDe(cid); if(!c) return;
+  if(btn){ btn.disabled = true; btn.textContent = 'Assumindo…'; }
+  try {
+    var r = await sb.rpc('crm_vendedor_assumir_ao_mover', { p_contato: cid });
+    if(r.error) throw r.error;
+    var d = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data;
+    if(d && (d.assumiu || d.motivo === 'ja_e_seu')){
+      var eu = state.usuario.id;
+      var cv = state.conversasById ? state.conversasById[String(d.conversa)] : null;
+      if(cv) cv.assigned_user_id = eu;
+      if(PIP.resp) PIP.resp[String(cid)] = eu;
+      toast('Você assumiu o lead de '+(c.nome || 'cliente')+' ✓');
+    } else if(d && (d.motivo === 'outro_assumiu_antes' || d.motivo === 'tem_responsavel')){
+      toast('Outro vendedor já assumiu este cliente.');
+      await pipCarregarResponsaveis(true);
+    } else if(d && d.motivo === 'sem_conversa'){
+      toast('Este cliente ainda não tem conversa para assumir.');
+    } else {
+      toast('Não foi possível assumir agora.');
+    }
+  } catch(e){ toast('Não foi possível assumir: '+((e && e.message) || 'erro')); }
+  if(state.tab === 'pipeline') render();
 }
 function ligarDnD(){
   var cards = document.querySelectorAll('.card');
@@ -15180,6 +15219,7 @@ function renderGerenciarEtapas(){
       h += '<select class="met" title="O que esta coluna marca nas métricas" onchange="atualizarMetricaEtapa('+e.id+', this.value)">';
       h += metricaOpcoesHtml(_m, true); // v156
       h += '</select>';
+      h += '<select class="vis" title="Quem vê esta coluna" onchange="atualizarVisivelEtapa('+e.id+', this.value)"><option value="todos"'+(e.visivel!=='gestao'?' selected':'')+'>Todos veem</option><option value="gestao"'+(e.visivel==='gestao'?' selected':'')+'>Só gestão</option></select>'; // v161
     }
     h += '<span class="cnt">'+cnt+'</span>';
     h += '<button class="del" onclick="pedirExcluirEtapa('+e.id+')" title="Excluir">'+icon('trash',14)+'</button>';
@@ -15282,9 +15322,9 @@ async function atualizarMetricaEtapa(id, val){ // v154/v156
 async function atualizarVisivelEtapa(id, val){ // v154
   if(!ehComercial()) return;
   var e = etapaDe(id); if(!e) return;
-  e.visivel = (val === 'gestao' || val === 'vendedor') ? val : 'todos'; // v159
+  e.visivel = (val === 'gestao') ? 'gestao' : 'todos'; // v161
   await _salvar('crm_etapas', e);
-  toast('“'+e.nome+'”: '+(e.visivel==='gestao' ? 'só admin e gestor veem' : e.visivel==='vendedor' ? 'cada vendedor vê só os clientes dele' : 'todos veem'));
+  toast('“'+e.nome+'”: '+(e.visivel==='gestao' ? 'só admin e gestor veem' : 'todos veem'));
 }
 // v154: "+ Nova coluna" no Pipeline
 function abrirNovaColuna(){
@@ -15295,7 +15335,7 @@ function abrirNovaColuna(){
   h += '<div class="row2"><div class="field"><label>Cor</label><input type="color" id="nc_cor" value="#38bdf8" style="height:40px;padding:4px"></div>';
   h += '<div class="field"><label>Prazo (horas, horário comercial)</label><input type="number" id="nc_prazo" min="0" step="1" placeholder="sem prazo"></div></div>';
   h += '<div class="field"><label>O prazo mede</label><select id="nc_pmodo">'; PRAZO_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'">'+o[1]+'</option>'; }); h += '</select></div>'; // v155
-  h += '<div>';
+  h += '<div class="row2"><div class="field"><label>Quem vê</label><select id="nc_vis"><option value="todos">Todos</option><option value="gestao">Só gestão (admin e gestor)</option></select></div>'; // v161
   h += '<div class="field"><label>Marca qual métrica</label><select id="nc_met" onchange="var x=document.getElementById(\'nc_met_nova\'); if(x) x.style.display=(this.value===\'__nova\')?\'\':\'none\'">';
   h += metricaOpcoesHtml('', false); // v156
   h += '</select></div></div>';
@@ -15314,7 +15354,7 @@ async function salvarNovaColuna(){
   var maxOrdem = state.etapas.reduce(function(m, e){ return Math.max(m, Number(e.ordem)||0); }, -1);
   var _met = val('nc_met') || null;
   if(_met === '__nova'){ var _nm = await criarMetricaPers(val('nc_met_nome')); if(!_nm) return; _met = 'pers:'+_nm.id; } // v156
-  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: 'todos' };
+  var e = { id: novoId(), nome: nome, ordem: maxOrdem + 1, cor: val('nc_cor') || '#38bdf8', prazo_horas: prazo, prazo_modo: (val('nc_pmodo') || 'coluna'), metrica: _met, visivel: (val('nc_vis') === 'gestao') ? 'gestao' : 'todos' }; // v161
   var salvo = await _salvar('crm_etapas', e);
   if(!salvo){ toast('Não foi possível criar a coluna.'); return; }
   state.etapas.push(e);
