@@ -980,6 +980,7 @@ button.ce-num:hover{border-color:var(--accent2)}
 .preview-bar .act .cancel{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
 
 /* ============ PAINEL DE TRABALHO (Chat + Dados do contato) ============ */
+.wp-abrir-completa{margin-left:auto;white-space:nowrap}
 .workover{position:fixed;inset:0;background:rgba(4,8,7,.75);backdrop-filter:blur(6px);display:none;z-index:70;padding:24px}
 .workover.show{display:flex}
 .workpanel{
@@ -1532,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v162';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-11-30T18:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v162-20261130-184500';      // identificador único e crescente do build
+var APP_VERSION  = 'v163';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-01T15:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v163-20261201-150000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1545,6 +1546,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v163', data:'2026-12-01T15:00:00Z', itens:[
+    'Conversa aberta pelo Pipeline (janela do cliente): novo botão “Abrir conversa completa”, que leva para a aba Chat com a conversa aberta, e botão de Catálogo na barra de envio.',
+    'Correção: “Novo produto” não salvava (o produto novo ia para o banco sem número de identificação).'
+  ]},
   { versao:'v162', data:'2026-11-30T18:30:00Z', itens:[
     'Pipeline (admin e gestor): cada cartão mostra o vendedor responsável, com uma cor por vendedor; os sem dono aparecem como “Sem responsável”.',
     'Clicar no nome abre Atribuir (sem dono) ou Transferir (já tem dono) — o gestor também pode atribuir e transferir.'
@@ -2180,7 +2185,8 @@ async function _salvarAnalytics(tabela, dados, rowId){
     if(ru.error){ console.error(tabela, ru.error); toast('Erro ao salvar produto'); return null; }
     return (ru.data && ru.data[0]) ? ru.data[0] : null;
   } else {
-    var ri = await sb.from(tabela).insert({ dados: limpo, atualizado_em: new Date().toISOString() }).select();
+    var _nid = (limpo.id != null && limpo.id !== '') ? Number(limpo.id) : novoId(); limpo.id = _nid; // v163: a tabela não gera id
+    var ri = await sb.from(tabela).insert({ id: _nid, dados: limpo, atualizado_em: new Date().toISOString() }).select();
     if(ri.error){ console.error(tabela, ri.error); toast('Erro ao criar produto'); return null; }
     return (ri.data && ri.data[0]) ? ri.data[0] : null;
   }
@@ -6869,6 +6875,7 @@ function barraInputInternaHtml(ctx){
   if(ctx === 'workpanel'){
     return '<button class="aux" id="wp_btnAnexar" title="Anexar imagem/arquivo">'+icon('paperclip',18)+'</button>' +
       '<button class="aux" id="wp_btnProntas" title="Mensagens prontas">'+icon('bolt',18)+'</button>' +
+      '<button class="aux" id="wp_btnCatalogo" title="Catálogo da Loja" onclick="abrirCatalogo()">'+icon('package',18)+'</button>' + // v163
       '<textarea id="wp_msgInput" placeholder="Digite uma mensagem..." rows="1"></textarea>' +
       '<button class="aux" id="wp_btnLocal" title="Enviar localização da loja (mapa)" onclick="enviarLocalizacaoLoja()">'+icon('map_pin',18)+'</button>' +
       '<button class="aux" id="wp_btnGravar" title="Gravar áudio">'+icon('mic',18)+'</button>' +
@@ -14654,17 +14661,12 @@ function renderWorkpanel(c, conv){
   h += '<div class="chat-header">';
   h += '<div class="avatar">'+esc(iniciaisDe(c.nome))+'</div>';
   h += '<div class="info"><div class="n">'+esc(c.nome)+'</div><div class="p">+'+esc(conv.numero_cliente)+' · '+esc(conv.instancia)+'</div></div>';
+  h += '<button class="btn sm ghost wp-abrir-completa" title="Abrir esta conversa na aba Chat" onclick="wpAbrirConversaCompleta()">'+icon('chat',14)+' Abrir conversa completa</button>'; // v163
   h += '</div>';
   h += '<div class="chat-body" id="wp_chatBody"></div>';
   h += '<div class="barra-resp" style="display:none"></div>';
   h += '<div class="chat-input" id="wp_chatInputBar" style="position:relative">';
-  h += '<button class="aux" id="wp_btnAnexar" title="Anexar imagem/arquivo">'+icon('paperclip',18)+'</button>';
-  h += '<button class="aux" id="wp_btnProntas" title="Mensagens prontas">'+icon('bolt',18)+'</button>';
-  h += '<textarea id="wp_msgInput" placeholder="Digite uma mensagem..." rows="1"></textarea>';
-  h += '<button class="aux" id="wp_btnLocal" title="Enviar localização da loja (mapa)" onclick="enviarLocalizacaoLoja()">'+icon('map_pin',18)+'</button>';
-  h += '<button class="aux" id="wp_btnGravar" title="Gravar áudio">'+icon('mic',18)+'</button>';
-  h += '<button id="wp_btnEnviar" title="Enviar">'+icon('send',18)+'</button>';
-  h += '<input type="file" id="wp_fileAnexo" accept="image/*,application/pdf,video/*" style="display:none">';
+  h += barraInputInternaHtml('workpanel'); // v163: mesma barra (com Catálogo)
   h += '</div>';
   h += '</div>';
 
@@ -15084,6 +15086,12 @@ function refreshWpUnificado(){
 }
 
 
+function wpAbrirConversaCompleta(){ // v163
+  var cv = state.workpanelConversa; if(!cv) return;
+  var id = cv.id;
+  fecharWorkpanel();
+  abrirConversaPorId(id);
+}
 function fecharWorkpanel(){
   document.getElementById('workover').classList.remove('show');
   state.workpanelConversa = null;
