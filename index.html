@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v163';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-01T15:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v163-20261201-150000';      // identificador único e crescente do build
+var APP_VERSION  = 'v163b';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-01T17:40:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v163b-20261201-174000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1546,6 +1546,11 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v163b', data:'2026-12-01T17:40:00Z', itens:[
+    'Chat e Pipeline se atualizam sozinhos mesmo quando o tempo real cai: a cada 40s (e ao voltar para a aba ou reconectar a internet) o CRM renova a sessão, religa a conexão e busca conversas, mensagens e cartões que mudaram.',
+    'Correção: mudar etapa ou editar alguns contatos dava “Erro ao salvar” (um campo interno ia junto para o banco).',
+    'Correção: quando a primeira leitura falhava por rede, o CRM criava 7 colunas novas no funil. Agora ele confere no banco antes.'
+  ]},
   { versao:'v163', data:'2026-12-01T15:00:00Z', itens:[
     'Conversa aberta pelo Pipeline (janela do cliente): novo botão “Abrir conversa completa”, que leva para a aba Chat com a conversa aberta, e botão de Catálogo na barra de envio.',
     'Correção: “Novo produto” não salvava (o produto novo ia para o banco sem número de identificação).'
@@ -2064,6 +2069,10 @@ async function _salvar(tabela, obj){
   if(tabela==='crm_contatos' && _classifColunaIndisponivel && obj && Object.prototype.hasOwnProperty.call(obj,'classificacao')){
     obj = Object.assign({}, obj); delete obj.classificacao;
   }
+  if(obj && typeof obj === 'object' && !Array.isArray(obj)){
+    var _limpo = {}; for(var _k in obj){ if(Object.prototype.hasOwnProperty.call(obj,_k) && _k.charAt(0) !== '_') _limpo[_k] = obj[_k]; }
+    obj = _limpo; // v163b: ex. _fotoTentada fazia o salvar do contato falhar
+  }
   var r = await sb.from(tabela).upsert(obj).select();
   if(r.error){ console.error(r.error); toast('Erro ao salvar'); return null; }
   return r.data ? r.data[0] : null;
@@ -2475,7 +2484,13 @@ async function carregarTudo(){
   // desfazendo o arquivamento em massa. A recarga agora PRESERVA o arquivamento (crm_conversas.arquivada).
   // Uma conversa só reabre quando chega mensagem nova EM TEMPO REAL (vide handler de realtime abaixo),
   // sem tocar em crm_contatos.arquivado (estados independentes).
-  if(state.etapas.length === 0){ await semearEtapas(); }
+  if(state.etapas.length === 0){
+    try {
+      var _chkEt = await sb.from('crm_etapas').select('*').order('ordem', {ascending:true});
+      if(!_chkEt.error && _chkEt.data && _chkEt.data.length) state.etapas = _chkEt.data;
+      else if(!_chkEt.error && _chkEt.data && _chkEt.data.length === 0) await semearEtapas();
+    } catch(e){ console.warn('etapas: leitura falhou, não semeia', e); }
+  }
   state.etapas.sort(function(a,b){ return (a.ordem||0)-(b.ordem||0); });
   ligarRealtime();
   // Config de "fora do horário" disponível em TODAS as abas de operador (o handler de
@@ -2536,6 +2551,69 @@ async function carregarTudo(){
     }
   });
 }
+
+
+// v163b: RESSINCRONIZAÇÃO. O tempo real às vezes cai sem avisar (sessão vencida com a aba em
+// segundo plano, troca de rede, Wi-Fi instável) e o que chegou nesse intervalo não aparecia até
+// recarregar. A cada 40s (aba visível), ao voltar para a aba e ao reconectar a internet:
+// renova a sessão, religa os canais caídos e busca conversas/contatos/mensagens que mudaram.
+var RESYNC = { desde: null, rodando: false, ultimaExec: 0 };
+async function crmRessincronizar(motivo){
+  if(!sb || !state.bootReady || RESYNC.rodando) return;
+  if(Date.now() - RESYNC.ultimaExec < 8000) return;
+  RESYNC.rodando = true; RESYNC.ultimaExec = Date.now();
+  var marco = new Date().toISOString();
+  var desde = RESYNC.desde || new Date(Date.now() - 3*60000).toISOString();
+  var desdeMargem = new Date(new Date(desde).getTime() - 90000).toISOString();
+  try {
+    try {
+      var s = await sb.auth.getSession();
+      var tok = s && s.data && s.data.session && s.data.session.access_token;
+      if(tok && sb.realtime && sb.realtime.setAuth) sb.realtime.setAuth(tok);
+    } catch(e){}
+    try {
+      var canais = sb.getChannels();
+      var nossos = canais.filter(function(c){ return /crm-(conversas|mensagens|contatos)-rt/.test((c && c.topic) || ''); });
+      if(nossos.length < 3 || nossos.some(function(c){ return c.state !== 'joined'; })){
+        console.log('[resync] religando tempo real ('+(motivo||'')+')');
+        await ligarRealtime();
+      }
+    } catch(e){}
+    // Conversas novas/alteradas
+    var rc = await sb.from('crm_conversas').select('*').gte('ultima_hora', desdeMargem).order('ultima_hora', {ascending:true}).limit(300);
+    if(rc.error) throw rc.error;
+    var convsMudaram = [];
+    (rc.data || []).forEach(function(nova){
+      var atual = state.conversasById ? state.conversasById[String(nova.id)] : null;
+      if(atual && String(atual.ultima_hora||'') === String(nova.ultima_hora||'') && (atual.nao_lidas||0) === (nova.nao_lidas||0)
+         && String(atual.assigned_user_id||'') === String(nova.assigned_user_id||'') && !!atual.arquivada === !!nova.arquivada) return;
+      try { window._rtConversa({ eventType: atual ? 'UPDATE' : 'INSERT', new: nova }); convsMudaram.push(nova.id); } catch(e){ console.warn('[resync] conversa', e); }
+    });
+    // Mensagens das conversas abertas (chat e janela do Pipeline)
+    var abertas = [];
+    if(state.conversaAtiva) abertas.push(state.conversaAtiva.id);
+    if(state.workpanelConversa && abertas.indexOf(state.workpanelConversa.id) < 0) abertas.push(state.workpanelConversa.id);
+    for(var i=0;i<abertas.length;i++){
+      var rm = await sb.from('crm_mensagens').select('*').eq('conversa_id', abertas[i]).gte('criado_em', desdeMargem).order('criado_em', {ascending:true}).limit(200);
+      if(!rm.error) (rm.data || []).forEach(function(m){ try { window._rtMensagem({ new: m }); } catch(e){} });
+    }
+    // Contatos novos ou que mudaram de etapa (cartões do Pipeline)
+    var rk = await sb.from('crm_contatos').select('*').or('criado_em.gte.'+desdeMargem+',etapa_desde.gte.'+desdeMargem).limit(500);
+    if(!rk.error) (rk.data || []).forEach(function(c){
+      var atual = contatoDe(c.id);
+      if(atual && String(atual.etapa_id) === String(c.etapa_id) && String(atual.nome||'') === String(c.nome||'') && !!atual.arquivado === !!c.arquivado) return;
+      try { contatoAoVivo({ eventType: atual ? 'UPDATE' : 'INSERT', new: c }); } catch(e){}
+    });
+    RESYNC.desde = marco;
+    if(convsMudaram.length) console.log('[resync] '+convsMudaram.length+' conversa(s) atualizada(s) ('+(motivo||'')+')');
+  } catch(e){
+    console.warn('[resync] falhou ('+(motivo||'')+'):', e && e.message ? e.message : e);
+  } finally { RESYNC.rodando = false; }
+}
+setInterval(function(){ if(document.visibilityState === 'visible') crmRessincronizar('intervalo'); }, 40000);
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') setTimeout(function(){ crmRessincronizar('voltou à aba'); }, 600); });
+window.addEventListener('online', function(){ setTimeout(function(){ crmRessincronizar('internet voltou'); }, 1500); });
+window.addEventListener('focus', function(){ crmRessincronizar('foco'); });
 
 // Recarrega a conversa ativa do zero (usado ao voltar pro app com tela preta)
 async function reabrirConversaAtiva(){
@@ -2634,8 +2712,7 @@ async function ligarRealtime(){
     })
     .subscribe();
 
-  sb.channel('crm-conversas-rt')
-    .on('postgres_changes', {event:'*', schema:'public', table:'crm_conversas'}, function(payload){
+  window._rtConversa = function(payload){
       var tipo = payload.eventType || payload.type;
       // DELETE: só vem payload.old
       if(tipo === 'DELETE'){
@@ -2671,11 +2748,12 @@ async function ligarRealtime(){
       }
       try{ pipAgendarAtualizacao(); }catch(_){} // v155: bolinha de mensagens novas
       atualizarBadgeNaoLidas();
-    })
+  };
+  sb.channel('crm-conversas-rt')
+    .on('postgres_changes', {event:'*', schema:'public', table:'crm_conversas'}, function(payload){ window._rtConversa(payload); })
     .subscribe();
 
-  sb.channel('crm-mensagens-rt')
-    .on('postgres_changes', {event:'INSERT', schema:'public', table:'crm_mensagens'}, function(payload){
+  window._rtMensagem = function(payload){
       var m = payload.new;
       if(!m) return;
       // ISOLAMENTO DA CENTRAL DE TESTES — ESCOPO MÍNIMO E À PROVA DE FALHA.
@@ -2820,7 +2898,9 @@ async function ligarRealtime(){
         // M2 (OS-003): marca a ENTRADA do lead (1ª mensagem recebida) — idempotente, não bloqueia
         if(conv){ try{ marcarEntradaLead(conv.id, m.timestamp_msg); }catch(e){} }
       }
-    })
+  };
+  sb.channel('crm-mensagens-rt')
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'crm_mensagens'}, function(payload){ window._rtMensagem(payload); })
     .on('postgres_changes', {event:'UPDATE', schema:'public', table:'crm_mensagens'}, function(payload){
       // Atualiza status da mensagem (tick delivered/read)
       var m = payload.new;
