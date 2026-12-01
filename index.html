@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v165';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-01T18:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v165-20261201-183000';      // identificador único e crescente do build
+var APP_VERSION  = 'v166';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-01T19:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v166-20261201-193000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1546,6 +1546,10 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v166', data:'2026-12-01T19:30:00Z', itens:[
+    'Registrar venda (admin e gestor): escolhe produto, cor/variação e cidade do estoque, caixa e pagamento; mostra o estoque real, baixa o estoque na hora e a venda entra nas vendas e no caixa do Analytics.',
+    'Produtos e estoque: a tela se atualiza sozinha quando o estoque muda no Analytics ou por outra pessoa.'
+  ]},
   { versao:'v165', data:'2026-12-01T18:30:00Z', itens:[
     'Colunas do funil: só admin e gestor criam, editam e apagam (o botão “Editar etapas” some para atendentes e o banco também recusa).',
     'Internet fraca: aparece uma faixa no topo avisando e o CRM tenta de novo sozinho; some quando a conexão volta. Se a abertura falhar, o CRM não mostra tela vazia — avisa e recarrega em 15s.',
@@ -2799,7 +2803,7 @@ async function ligarRealtime(){
   try {
     var _antigos = sb.getChannels().filter(function(c){
       var t = (c && c.topic) || '';
-      return t.indexOf('crm-presenca-rt') >= 0 || t.indexOf('crm-conversas-rt') >= 0 || t.indexOf('crm-mensagens-rt') >= 0 || t.indexOf('crm-etiquetas-rt') >= 0 || t.indexOf('crm-atend-rt') >= 0 || t.indexOf('crm-contatos-rt') >= 0; // v158b
+      return t.indexOf('crm-presenca-rt') >= 0 || t.indexOf('crm-conversas-rt') >= 0 || t.indexOf('crm-mensagens-rt') >= 0 || t.indexOf('crm-etiquetas-rt') >= 0 || t.indexOf('crm-atend-rt') >= 0 || t.indexOf('crm-contatos-rt') >= 0 || t.indexOf('crm-cat-rt') >= 0; // v158b / v166
     });
     for(var _i=0; _i<_antigos.length; _i++){
       try { await sb.removeChannel(_antigos[_i]); } catch(e){}
@@ -2834,6 +2838,12 @@ async function ligarRealtime(){
     .subscribe();
 
   // v158: contatos (etapa, nome, negócio…) mudados por outras pessoas chegam na hora
+  // v166: estoque do catálogo (CRM) e do Analytics em tempo real
+  sb.channel('crm-cat-rt')
+    .on('postgres_changes', {event:'*', schema:'public', table:'crm_cat_estoque'}, function(){ ceAoVivo(); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'crm_cat_variacoes'}, function(){ ceAoVivo(); })
+    .subscribe();
+
   sb.channel('crm-contatos-rt')
     .on('postgres_changes', {event:'*', schema:'public', table:'crm_contatos'}, function(payload){
       try { contatoAoVivo(payload); } catch(e){}
@@ -11522,6 +11532,18 @@ async function ceCarregar(){
   for(var i=0;i<r.length;i++){ if(r[i].error) throw r[i].error; }
   CE.vars = r[0].data || []; CE.fotos = r[1].data || []; CE.est = r[2].data || []; CE.carregado = true;
 }
+// v166: mudança de estoque vinda de outro lugar (Analytics, outra pessoa) → recarrega e redesenha
+var _ceAoVivoT = null;
+function ceAoVivo(){
+  if(!CE.carregado) return;
+  clearTimeout(_ceAoVivoT);
+  _ceAoVivoT = setTimeout(async function(){
+    try { await ceCarregar(); } catch(e){ return; }
+    var ae = document.activeElement;
+    if(ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && ae.id !== 'ceBusca') return;
+    if(document.getElementById('ceListaItens')) { try { ceRenderLista(); } catch(e){} }
+  }, 700);
+}
 function ceProd(rowid){ return prodAdminProdPorRowId(rowid); }
 function ceVarsDe(rowid){ return CE.vars.filter(function(v){ return String(v.produto_rowid)===String(rowid); }).sort(function(a,b){ return (a.ordem-b.ordem)||(a.id-b.id); }); }
 function ceVar(id){ for(var i=0;i<CE.vars.length;i++){ if(String(CE.vars[i].id)===String(id)) return CE.vars[i]; } return null; }
@@ -15052,7 +15074,7 @@ function renderWpUnificado(c){
     h += '</div>';
   }
   h += '<div class="wp-actions">';
-  if(souAdmin()) h += '<button class="btn sm btn-success" onclick="abrirRegistrarVenda('+c.id+')">'+icon('shopping_cart',14)+' Registrar Venda</button>';
+  if(souAdmin() || souGestor()) h += '<button class="btn sm btn-success" onclick="abrirRegistrarVenda('+c.id+')">'+icon('shopping_cart',14)+' Registrar Venda</button>';
   h += '<button class="btn sm" onclick="abrirGeradorRecibo('+c.id+')">'+icon('file_text',14)+' Gerar Recibo</button></div>';
 
   // ==== SEÇÃO DADOS (OS-018: ficha comercial enxuta — Telefone, Nome, Negócio, Etapa, Classificação) ====
@@ -15731,220 +15753,201 @@ function mapeamentoCaixaSet(negocio, lojaId){
   localStorage.setItem('crm_mapeamento_caixas', JSON.stringify(m));
 }
 
-function abrirRegistrarVenda(contatoId){
-  if(!souAdmin()){ toast('Sem permissão'); return; }
+// v164: venda pelo CRM = venda do Analytics. Escolhe produto → variação (cor) → cidade do
+// estoque unificado; a função crm_venda_estoque_registrar grava a venda na tabela `vendas`,
+// baixa o estoque na variação/cidade e deixa marcada para o Analytics lançar no caixa
+// (mesma distribuição de uma venda feita lá).
+var VND = { estAnalytics: {} };
+async function vndCarregarEstoque(){
+  try { await ceCarregar(); } catch(e){ console.warn('venda: catálogo', e); }
+  try {
+    var r = await sb.from('estoque').select('id, quantidade:dados->quantidade, gerenciado:dados->gerenciado');
+    VND.estAnalytics = {};
+    (r.data||[]).forEach(function(x){ VND.estAnalytics[String(x.id)] = { q: Number(x.quantidade||0), ger: x.gerenciado === true }; });
+  } catch(e){ console.warn('venda: estoque', e); }
+}
+function vndUnificado(pid){ var e = VND.estAnalytics[String(pid)]; return !!(e && e.ger) && ceVarsDe(pid).length > 0; }
+function vndQtdProduto(pid){
+  if(vndUnificado(pid)){ var t=0; ceVarsDe(pid).forEach(function(v){ t += ceTotalVar(v.id); }); return t; }
+  var e = VND.estAnalytics[String(pid)]; return e ? e.q : 0;
+}
+function vndProdutoSel(){ var id = val('v_produto'); if(!id) return null; for(var i=0;i<state.produtos.length;i++){ if(String(state.produtos[i].id)===String(id)) return state.produtos[i]; } return null; }
+function vndCustoUnit(p){
+  if(!p) return 0;
+  var extras = 0; var cx = p.custos || {};
+  for(var k in cx){ extras += (parseFloat(cx[k]) || 0); }
+  return (parseFloat(p.precoCusto || p.custoDireto) || 0) + extras + (parseFloat(p.comissao) || 0);
+}
+
+async function abrirRegistrarVenda(contatoId){
+  if(!souAdmin() && !souGestor()){ toast('Sem permissão'); return; }
   var c = contatoDe(contatoId);
   if(!c){ toast('Contato não encontrado'); return; }
-  if(!state.produtos || state.produtos.length === 0){
-    toast('Nenhum produto no Analytics. Cadastre lá primeiro.');
-    return;
-  }
+  if(!state.produtos || state.produtos.length === 0){ toast('Nenhum produto no Analytics. Cadastre lá primeiro.'); return; }
+  toast('Carregando estoque...');
+  await vndCarregarEstoque();
   var hoje = new Date();
   var dataFmt = hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0')+'-'+String(hoje.getDate()).padStart(2,'0');
+  var prods = state.produtos.filter(function(p){ return !p.arquivado; }).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); });
 
-  // Filtra produtos pelo negócio do contato (se ele tem loja mapeada)
-  var negocio = c.negocio || null;
-  var lojaMapeada = negocio ? mapeamentoCaixaGet()[negocio] : null;
-
-  var h = '<h2>Registrar Venda</h2>';
+  var h = '<h2>Registrar venda</h2>';
+  h += '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Baixa o estoque e entra nas vendas e no caixa do Analytics.</div>';
   h += '<div class="rec-form">';
-  // Cliente (só exibe)
-  h += '<div class="rec-field"><label>Cliente</label><div style="padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:13.5px">'+esc(c.nome)+(negocio?' · '+esc(negocio):'')+'</div></div>';
-
-  // Loja/Caixa
-  h += '<div class="rec-field"><label>Loja/Caixa *</label><select id="v_loja">';
-  h += '<option value="">— Selecione —</option>';
-  for(var i=0;i<state.lojas.length;i++){
-    var l = state.lojas[i];
-    var sel = (lojaMapeada && String(l.id) === String(lojaMapeada)) ? ' selected' : '';
-    h += '<option value="'+esc(l.id)+'"'+sel+'>'+esc(l.nome)+(l.cidade?' — '+esc(l.cidade):'')+'</option>';
-  }
-  h += '</select>';
-  if(negocio && !lojaMapeada){
-    h += '<div class="varhint">💡 Ao salvar, vou lembrar essa loja pra próximas vendas de "'+esc(negocio)+'"</div>';
-  } else if(negocio && lojaMapeada){
-    h += '<div class="varhint">✓ Loja lembrada de vendas anteriores de "'+esc(negocio)+'"</div>';
-  }
-  h += '</div>';
-
-  // Produto (dropdown com preço)
-  h += '<div class="rec-field"><label>Produto *</label><select id="v_produto" onchange="onProdutoVendaChange()">';
-  h += '<option value="">— Selecione —</option>';
-  for(var j=0;j<state.produtos.length;j++){
-    var p = state.produtos[j];
-    var estoque = p.quantidade || 0;
-    var labelEst = estoque > 0 ? ' ('+estoque+' em estoque)' : ' (SEM ESTOQUE)';
-    h += '<option value="'+esc(p.id)+'" data-preco="'+(p.precoVenda||0)+'" data-custo="'+(p.precoCusto||0)+'" data-loja="'+esc(p.loja||'')+'" data-nome="'+esc(p.nome||'')+'" data-custos="'+esc(JSON.stringify(p.custos||{}))+'">'+esc(p.nome)+labelEst+'</option>';
-  }
+  h += '<div class="rec-field"><label>Cliente</label><div style="padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:13.5px">'+esc(c.nome)+(c.negocio?' · <span class="muted">'+esc(c.negocio)+'</span>':'')+'</div></div>';
+  h += '<div class="rec-field"><label>Produto *</label><select id="v_produto" onchange="vndProdutoMudou()"><option value="">— Selecione —</option>';
+  prods.forEach(function(p){
+    var q = vndQtdProduto(p.id);
+    h += '<option value="'+esc(p.id)+'">'+esc(p.nome||'Sem nome')+(q>0?' ('+q+' em estoque)':' (SEM ESTOQUE)')+'</option>';
+  });
   h += '</select></div>';
-
+  h += '<div class="rec-row" id="v_varLinha" style="display:none">';
+  h += '<div class="rec-field"><label>Cor / variação *</label><select id="v_var" onchange="vndVarMudou()"></select></div>';
+  h += '<div class="rec-field"><label>Cidade do estoque *</label><select id="v_cidade"></select></div>';
+  h += '</div>';
   h += '<div class="rec-row">';
   h += '<div class="rec-field"><label>Quantidade *</label><input id="v_qtd" type="number" min="1" value="1"></div>';
-  h += '<div class="rec-field" style="flex:2"><label>Preço unitário *</label><input id="v_preco" placeholder="R$ 0,00"></div>';
+  h += '<div class="rec-field" style="flex:2"><label>Preço praticado (unitário) *</label><input id="v_preco" placeholder="R$ 0,00"></div>';
   h += '</div>';
-
+  h += '<div class="rec-row">';
+  h += '<div class="rec-field"><label>Pagamento</label><select id="v_pag">'+[['pix','PIX'],['dinheiro','Dinheiro'],['cartao_credito','Cartão de crédito'],['cartao_debito','Cartão de débito'],['financiamento','Financiamento'],['outro','Outro']].map(function(o){ return '<option value="'+o[0]+'">'+o[1]+'</option>'; }).join('')+'</select></div>';
+  h += '<div class="rec-field"><label>Caixa *</label><select id="v_caixa"><option value="">— Selecione —</option>';
+  (state.caixas||[]).filter(function(x){ return x && x.tipo !== '_pessoal' && x.tipo !== '_reserva'; }).forEach(function(x){ h += '<option value="'+esc(x.id)+'" data-loja="'+esc(x.lojaId||'')+'">'+esc(x.nome||('Caixa '+x.id))+'</option>'; });
+  h += '</select></div>';
+  h += '</div>';
   h += '<div class="rec-field"><label>Data</label><input id="v_data" type="date" value="'+dataFmt+'"></div>';
-
-  // Preview
   h += '<div class="venda-preview" id="v_preview" style="display:none">';
   h += '<div class="v_row"><span>Total:</span><b id="v_totalTxt"></b></div>';
   h += '<div class="v_row"><span>Custo:</span><b id="v_custoTxt"></b></div>';
-  h += '<div class="v_row"><span>Lucro:</span><b id="v_lucroTxt"></b></div>';
+  h += '<div class="v_row"><span>Lucro (sua parte):</span><b id="v_lucroTxt"></b></div>';
   h += '</div>';
   h += '</div>';
-
   h += '<div class="modal-actions">';
   h += '<button class="btn ghost" onclick="fecharModal()">Cancelar</button>';
-  h += '<button class="btn btn-success" onclick="salvarVenda('+contatoId+')">Registrar Venda</button>';
+  h += '<button class="btn btn-success" id="v_btnSalvar" onclick="salvarVenda('+contatoId+')">Registrar venda</button>';
   h += '</div>';
   abrirModal(h);
-
-  // Máscara e cálculo em tempo real
   setTimeout(function(){
     var pv = document.getElementById('v_preco');
-    if(pv){
-      pv.oninput = function(){
-        var d = pv.value.replace(/\D/g,'');
-        if(!d){ pv.value=''; return; }
-        pv.value = fmtMoeda(parseInt(d,10));
-        atualizarPreviewVenda();
-      };
-    }
-    var qv = document.getElementById('v_qtd');
-    if(qv){ qv.oninput = atualizarPreviewVenda; }
+    if(pv){ pv.oninput = function(){ var d = pv.value.replace(/\D/g,''); if(!d){ pv.value=''; atualizarPreviewVenda(); return; } pv.value = fmtMoeda(parseInt(d,10)); atualizarPreviewVenda(); }; }
+    var qv = document.getElementById('v_qtd'); if(qv){ qv.oninput = atualizarPreviewVenda; }
   }, 40);
 }
 
-function onProdutoVendaChange(){
-  var sel = document.getElementById('v_produto');
-  if(!sel || !sel.value) return;
-  var opt = sel.options[sel.selectedIndex];
-  var preco = parseInt(opt.dataset.preco || '0', 10);
-  var loja = opt.dataset.loja;
-  // Auto-preenche preço (em centavos pra bater com máscara)
+function vndProdutoMudou(){
+  var p = vndProdutoSel();
+  var linha = document.getElementById('v_varLinha');
+  if(!p){ if(linha) linha.style.display='none'; return; }
   var pv = document.getElementById('v_preco');
-  if(pv) pv.value = fmtMoeda(preco * 100);
-  // Auto-preenche loja se ainda vazia
-  var lj = document.getElementById('v_loja');
-  if(lj && !lj.value && loja) lj.value = loja;
+  if(pv) pv.value = fmtMoeda(Math.round((parseFloat(p.precoVenda)||0) * 100));
+  var cx = document.getElementById('v_caixa');
+  if(cx){ for(var i=0;i<cx.options.length;i++){ if(cx.options[i].dataset.loja && String(cx.options[i].dataset.loja)===String(p.loja)){ cx.value = cx.options[i].value; break; } } }
+  if(vndUnificado(p.id)){
+    var vs = ceVarsDe(p.id);
+    var sel = document.getElementById('v_var');
+    sel.innerHTML = vs.map(function(v){ var t = ceTotalVar(v.id); return '<option value="'+v.id+'"'+(t>0?'':' disabled')+'>'+esc(ceNomeVar(v))+' ('+t+')</option>'; }).join('');
+    var primeiro = vs.filter(function(v){ return ceTotalVar(v.id) > 0; })[0];
+    if(primeiro) sel.value = String(primeiro.id);
+    if(linha) linha.style.display = '';
+    vndVarMudou();
+  } else if(linha){ linha.style.display = 'none'; }
   atualizarPreviewVenda();
 }
+function vndVarMudou(){
+  var vid = val('v_var'); var sel = document.getElementById('v_cidade'); if(!sel) return;
+  var m = vid ? ceEstDe(vid) : {};
+  var cids = cidAtivas().filter(function(c){ return (m[String(c.id)]||0) > 0; });
+  sel.innerHTML = cids.length ? cids.map(function(c){ return '<option value="'+c.id+'">'+esc(c.nome)+' ('+m[String(c.id)]+')</option>'; }).join('') : '<option value="">Sem estoque em nenhuma cidade</option>';
+}
+function onProdutoVendaChange(){ vndProdutoMudou(); }
 
 function atualizarPreviewVenda(){
-  var sel = document.getElementById('v_produto');
-  if(!sel || !sel.value) return;
-  var opt = sel.options[sel.selectedIndex];
-  var pv = document.getElementById('v_preco');
-  var qv = document.getElementById('v_qtd');
-  var precoCent = parseInt((pv.value.replace(/\D/g,'')||'0'), 10);
-  var precoReais = precoCent / 100;
-  var qtd = parseInt(qv.value||'1', 10);
-  var custoBase = parseInt(opt.dataset.custo || '0', 10);
-  // Soma custos extras (frete, montagem, etc)
-  var custosExtras = 0;
-  try {
-    var cx = JSON.parse(opt.dataset.custos || '{}');
-    for(var k in cx){ custosExtras += (parseFloat(cx[k]) || 0); }
-  } catch(e){}
-  var custoUnit = custoBase + custosExtras;
-  var custoTotal = custoUnit * qtd;
-  var precoTotal = precoReais * qtd;
-  var lucroTotal = precoTotal - custoTotal;
-  document.getElementById('v_totalTxt').textContent = 'R$ '+precoTotal.toFixed(2).replace('.',',');
-  document.getElementById('v_custoTxt').textContent = 'R$ '+custoTotal.toFixed(2).replace('.',',');
-  var lucroTxt = document.getElementById('v_lucroTxt');
-  lucroTxt.textContent = 'R$ '+lucroTotal.toFixed(2).replace('.',',');
-  lucroTxt.style.color = lucroTotal >= 0 ? 'var(--accent2)' : 'var(--danger)';
-  document.getElementById('v_preview').style.display = 'block';
+  var p = vndProdutoSel(); var box = document.getElementById('v_preview');
+  if(!p){ if(box) box.style.display='none'; return; }
+  var precoReais = (parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10)) / 100;
+  var qtd = parseInt(val('v_qtd')||'1', 10) || 1;
+  var custoUnit = vndCustoUnit(p);
+  var lucroUnit = (precoReais - custoUnit) * ((p.meuLucroPct != null ? parseFloat(p.meuLucroPct) : 100) / 100);
+  document.getElementById('v_totalTxt').textContent = 'R$ '+(precoReais*qtd).toFixed(2).replace('.',',');
+  document.getElementById('v_custoTxt').textContent = 'R$ '+(custoUnit*qtd).toFixed(2).replace('.',',');
+  var lt = document.getElementById('v_lucroTxt');
+  lt.textContent = 'R$ '+(lucroUnit*qtd).toFixed(2).replace('.',',');
+  lt.style.color = lucroUnit >= 0 ? 'var(--accent2)' : 'var(--danger)';
+  if(box) box.style.display = 'block';
+}
+
+function vndErroAmigavel(m){
+  m = String(m||'');
+  if(m.indexOf('estoque_insuficiente') >= 0) return 'Estoque insuficiente: ' + m.split('estoque_insuficiente:').pop().trim();
+  if(m.indexOf('escolha_a_cor') >= 0) return 'Escolha a cor/variação';
+  if(m.indexOf('cidade_obrigatoria') >= 0) return 'Escolha a cidade do estoque';
+  if(m.indexOf('sem_permissao') >= 0) return 'Sem permissão (só admin ou gestor)';
+  if(m.indexOf('produto_inexistente') >= 0) return 'Produto não encontrado no Analytics';
+  return m.slice(0, 160);
 }
 
 async function salvarVenda(contatoId){
   var c = contatoDe(contatoId);
   if(!c) return;
-  var sel = document.getElementById('v_produto');
-  var lojaId = val('v_loja');
-  var produtoId = sel.value;
-  if(!lojaId){ toast('Selecione a loja/caixa'); return; }
-  if(!produtoId){ toast('Selecione o produto'); return; }
-  var opt = sel.options[sel.selectedIndex];
-  var precoCent = parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10);
-  var precoReais = precoCent / 100;
+  var p = vndProdutoSel();
+  if(!p){ toast('Selecione o produto'); return; }
+  var unificado = vndUnificado(p.id);
+  var varId = unificado ? val('v_var') : '';
+  var cidId = unificado ? val('v_cidade') : '';
+  if(unificado && !varId){ toast('Escolha a cor/variação'); return; }
+  if(unificado && !cidId){ toast('Sem estoque dessa variação em nenhuma cidade'); return; }
+  var caixaId = val('v_caixa');
+  if(!caixaId){ toast('Selecione o caixa'); return; }
+  var precoReais = (parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10)) / 100;
   if(precoReais <= 0){ toast('Preço inválido'); return; }
   var qtd = parseInt(val('v_qtd')||'1', 10);
-  if(qtd <= 0){ toast('Quantidade inválida'); return; }
-  var data = val('v_data');
-  var precoOriginal = parseInt(opt.dataset.preco || '0', 10);
-  var custoBase = parseInt(opt.dataset.custo || '0', 10);
-  var custosExtras = 0;
-  try {
-    var cx = JSON.parse(opt.dataset.custos || '{}');
-    for(var k in cx){ custosExtras += (parseFloat(cx[k]) || 0); }
-  } catch(e){}
-  var custoUnit = custoBase + custosExtras;
-  var lucroUnit = precoReais - custoUnit;
-  var desconto = Math.max(0, precoOriginal - precoReais);
-
-  var vendaId = novoId();
-  var dadosVenda = {
-    id: vendaId,
-    data: data,
-    origem: 'crm',
-    caixaId: parseInt(lojaId, 10) || lojaId,
-    produtoId: String(produtoId),
-    produto: opt.dataset.nome,
-    produtoNome: opt.dataset.nome,
-    quantidade: qtd,
-    precoOriginal: precoOriginal,
-    precoFinal: precoReais,
-    desconto: desconto,
-    custoUnitario: custoUnit,
-    lucroUnitario: lucroUnit,
-    lucroTotal: lucroUnit * qtd,
-    comissao: 0,
+  if(!(qtd > 0)){ toast('Quantidade inválida'); return; }
+  var precoLista = parseFloat(p.precoVenda) || 0;
+  var desconto = Math.max(0, precoLista - precoReais);
+  var custoUnit = vndCustoUnit(p);
+  var meuPct = (p.meuLucroPct != null ? parseFloat(p.meuLucroPct) : 100);
+  var lucroUnit = (precoReais - custoUnit) * (meuPct / 100);
+  var v = unificado ? ceVar(varId) : null;
+  var venda = {
+    id: Date.now(),
+    data: val('v_data') || new Date().toISOString().slice(0,10),
+    produtoId: String(p.id), produtoNome: p.nome, produto: p.nome,
+    cor: v ? ceNomeVar(v) : null, variacaoId: v ? Number(v.id) : null,
+    quantidade: qtd, precoUnitario: Math.max(precoLista, precoReais), desconto: desconto, precoFinal: precoReais,
+    custoUnitario: custoUnit, meuLucroPct: meuPct, lucroUnitario: lucroUnit, lucroTotal: lucroUnit * qtd,
+    pagamento: val('v_pag') || 'pix', obs: 'Venda pelo CRM',
+    caixaId: isNaN(Number(caixaId)) ? caixaId : Number(caixaId),
     criadoEm: new Date().toISOString(),
-    // Marca vínculo com CRM (extra, não interfere no Analytics)
-    _crmContatoId: contatoId,
-    _crmContatoNome: c.nome
+    _crmContatoId: contatoId, _crmContatoNome: c.nome
   };
-
-  toast('Registrando venda...');
+  var btn = document.getElementById('v_btnSalvar'); if(btn){ btn.disabled = true; btn.textContent = 'Registrando...'; }
   try {
-    // Salva na tabela vendas do Analytics
-    var ins = await sb.from('vendas').insert({
-      id: vendaId,
-      dados: dadosVenda,
-      atualizado_em: new Date().toISOString()
-    });
-    if(ins.error){ throw new Error(ins.error.message); }
-
-    // Memoriza mapeamento negócio → loja pra próximas vendas
-    if(c.negocio){
-      mapeamentoCaixaSet(c.negocio, lojaId);
-    }
-
-    // Move contato pra etapa Ganho automaticamente
+    var r = await sb.rpc('crm_venda_estoque_registrar', { p_venda: venda, p_cor: null, p_cidade: cidId ? Number(cidId) : null });
+    if(r.error) throw new Error(vndErroAmigavel(r.error.message));
+    venda.id = r.data && r.data.id || venda.id;
+    if(state.vendas) state.vendas.push(venda);
+    if(c.negocio && p.loja) mapeamentoCaixaSet(c.negocio, p.loja);
+    // Move o contato para a etapa de ganho
     var etapaGanho = null;
     for(var i=0;i<state.etapas.length;i++){
-      var e = state.etapas[i];
-      var nm = (e.nome||'').toLowerCase();
-      if(nm.indexOf('ganho') >= 0 || nm.indexOf('fechado') >= 0 || nm.indexOf('vendido') >= 0){
-        etapaGanho = e; break;
-      }
+      var e = state.etapas[i]; var nm = (e.nome||'').toLowerCase();
+      if(nm.indexOf('ganho') >= 0 || nm.indexOf('fechado') >= 0 || nm.indexOf('vendido') >= 0 || nm.indexOf('venda realizada') >= 0){ etapaGanho = e; break; }
     }
     if(etapaGanho && c.etapa_id !== etapaGanho.id){
       c.etapa_id = etapaGanho.id;
-      c.etapa_desde = new Date().toISOString(); // v153
+      c.etapa_desde = new Date().toISOString();
       await _update('crm_contatos', c.id, {etapa_id: etapaGanho.id});
     }
-
+    try { await ceCarregar(); } catch(e){}
     fecharModal();
-    var msg = 'Venda registrada ✓';
-    if(etapaGanho) msg += ' · Movido pra ' + etapaGanho.nome;
+    var est = r.data && r.data.estoque;
+    var msg = 'Venda registrada ✓' + (est && est.cidade ? ' · estoque '+est.cidade+': '+est.depois : '');
+    if(etapaGanho) msg += ' · movido para ' + etapaGanho.nome;
     toast(msg);
     render();
   } catch(e){
     console.error(e);
-    toast('Erro ao registrar: ' + e.message);
+    toast('Não registrou: ' + e.message);
+    if(btn){ btn.disabled = false; btn.textContent = 'Registrar venda'; }
   }
 }
 
