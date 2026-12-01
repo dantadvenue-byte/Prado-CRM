@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v163b';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-01T17:40:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v163b-20261201-174000';      // identificador único e crescente do build
+var APP_VERSION  = 'v165';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-01T18:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v165-20261201-183000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1546,6 +1546,12 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v165', data:'2026-12-01T18:30:00Z', itens:[
+    'Colunas do funil: só admin e gestor criam, editam e apagam (o botão “Editar etapas” some para atendentes e o banco também recusa).',
+    'Internet fraca: aparece uma faixa no topo avisando e o CRM tenta de novo sozinho; some quando a conexão volta. Se a abertura falhar, o CRM não mostra tela vazia — avisa e recarrega em 15s.',
+    'Quando algo não é salvo (internet fraca ou sem permissão), o aviso diz isso claramente e a tela volta ao que está no banco.',
+    'Sem confirmar no banco, o CRM não cria conversa nova nem perfil de usuário (evita duplicadas e o admin entrando como atendente).'
+  ]},
   { versao:'v163b', data:'2026-12-01T17:40:00Z', itens:[
     'Chat e Pipeline se atualizam sozinhos mesmo quando o tempo real cai: a cada 40s (e ao voltar para a aba ou reconectar a internet) o CRM renova a sessão, religa a conexão e busca conversas, mensagens e cartões que mudaram.',
     'Correção: mudar etapa ou editar alguns contatos dava “Erro ao salvar” (um campo interno ia junto para o banco).',
@@ -1865,7 +1871,122 @@ var sb = null;
 var RECUPERACAO_SENHA = false;
 try { RECUPERACAO_SENHA = /(^|[#&?])type=recovery(&|$)/.test(String(location.hash||'') + '&' + String(location.search||'')); } catch(e){}
 if (SUPABASE_ANON_KEY.indexOf('COLE_') === -1) {
-  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: netFetch } });
+}
+
+// v165: REDE. Todo pedido ao servidor passa por aqui. Leitura (GET no banco) tem tempo-limite de
+// 30s para não ficar pendurada em internet fraca. Falha de rede liga a faixa "Internet fraca";
+// a primeira resposta boa desliga. Envio de arquivo/mensagem não tem tempo-limite (pode ser lento).
+var NET = { falhas: 0, desde: 0, ok: true, bootFalhou: false };
+function netFetch(url, opts){
+  opts = opts || {};
+  var metodo = String(opts.method || 'GET').toUpperCase();
+  var leitura = metodo === 'GET' && String(url).indexOf('/rest/v1/') >= 0 && !opts.signal && typeof AbortController !== 'undefined';
+  var p, timer = null;
+  if(leitura){
+    var ac = new AbortController();
+    timer = setTimeout(function(){ try { ac.abort(); } catch(e){} }, 30000);
+    p = fetch(url, Object.assign({}, opts, { signal: ac.signal }));
+  } else {
+    p = fetch(url, opts);
+  }
+  return p.then(function(r){ if(timer) clearTimeout(timer); netOk(); return r; },
+                function(e){ if(timer) clearTimeout(timer); netFalha(e); throw e; });
+}
+function netOk(){
+  if(NET.ok) return;
+  NET.ok = true; NET.falhas = 0;
+  netFaixa();
+  try { if(typeof crmRessincronizar === 'function') setTimeout(function(){ crmRessincronizar('conexão voltou'); }, 300); } catch(e){}
+}
+function netFalha(e){
+  NET.falhas++;
+  if(NET.ok){ NET.ok = false; NET.desde = Date.now(); }
+  netFaixa();
+}
+function netErroDeRede(err){
+  var m = String((err && (err.message || err.details || err.hint)) || err || '');
+  return /Failed to fetch|NetworkError|Load failed|network|aborted|AbortError|timeout|ERR_/i.test(m) || (err && err.name === 'AbortError');
+}
+function netFaixa(){
+  var el = document.getElementById('netFaixa');
+  if(!el){
+    el = document.createElement('div'); el.id = 'netFaixa';
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:300;display:none;align-items:center;justify-content:center;gap:12px;padding:9px 14px;background:#b45309;color:#fff;font-size:13.5px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.25)';
+    document.body.appendChild(el);
+  }
+  var mostrar = !NET.ok || NET.bootFalhou || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  if(!mostrar){ el.style.display = 'none'; return; }
+  var txt;
+  if(NET.bootFalhou) txt = 'Internet fraca — não foi possível carregar os dados. Tentando de novo em instantes…';
+  else if(typeof navigator !== 'undefined' && navigator.onLine === false) txt = 'Sem internet — o CRM volta a atualizar sozinho quando a conexão voltar.';
+  else txt = 'Internet fraca — tentando reconectar. Se não voltar em instantes, recarregue a página.';
+  el.innerHTML = '<span>⚠️ ' + txt + '</span><button style="background:#fff;color:#b45309;border:0;border-radius:7px;padding:5px 12px;font-weight:700;cursor:pointer" onclick="netTentarAgora()">Tentar agora</button>';
+  el.style.display = 'flex';
+}
+function netTentarAgora(){
+  if(NET.bootFalhou || !state.bootReady){ location.reload(); return; }
+  if(typeof crmRessincronizar === 'function'){ RESYNC.ultimaExec = 0; crmRessincronizar('manual'); }
+}
+window.addEventListener('offline', function(){ NET.ok = false; NET.desde = Date.now(); netFaixa(); });
+window.addEventListener('online', function(){ netFaixa(); });
+// Abertura que falhou: não mostra tela vazia como se fosse verdade; recarrega sozinho.
+var _falhasLeitura = {};
+function bootFalhaCritica(){
+  var crit = ['crm_etapas', 'crm_contatos', 'crm_conversas', 'crm_usuarios'];
+  for(var i=0;i<crit.length;i++){ if(_falhasLeitura[crit[i]]) return crit[i]; }
+  return null;
+}
+function bootMostrarFalha(qual){
+  NET.bootFalhou = true; netFaixa();
+  console.warn('[boot] leitura de ' + qual + ' falhou — recarregando em 15s');
+  setTimeout(function(){ location.reload(); }, 15000);
+}
+// "Não foi salvo": a tela volta ao que está no banco (agora, ou quando a conexão voltar).
+var RECONC = {};
+function reconcPendente(tabela, id){
+  if(id == null) return;
+  if(tabela !== 'crm_contatos' && tabela !== 'crm_conversas' && tabela !== 'crm_etapas') return;
+  (RECONC[tabela] = RECONC[tabela] || {})[String(id)] = 1;
+  setTimeout(reconcExecutar, 400);
+}
+var _reconcRodando = false;
+async function reconcExecutar(){
+  if(_reconcRodando || !sb) return; _reconcRodando = true;
+  try {
+    var tabs = Object.keys(RECONC), mudou = false;
+    for(var t=0;t<tabs.length;t++){
+      var tab = tabs[t], ids = Object.keys(RECONC[tab] || {});
+      if(!ids.length) continue;
+      var r = await sb.from(tab).select('*').in('id', ids);
+      if(r.error) continue; // ainda sem conexão: tenta de novo na próxima
+      var achados = {};
+      (r.data || []).forEach(function(row){
+        achados[String(row.id)] = 1;
+        var alvo = tab === 'crm_contatos' ? contatoDe(row.id) : tab === 'crm_conversas' ? (state.conversasById && state.conversasById[String(row.id)]) : etapaDe(row.id);
+        if(alvo){
+          Object.keys(alvo).forEach(function(k){ if(k.charAt(0) !== '_' && !(k in row)) delete alvo[k]; });
+          Object.assign(alvo, row); mudou = true;
+        }
+      });
+      ids.forEach(function(id){
+        if(achados[id]) return;
+        // não existe no banco (criação que não gravou): tira da tela
+        if(tab === 'crm_contatos'){ var i = state.contatos.findIndex(function(c){ return String(c.id) === id; }); if(i >= 0){ state.contatos.splice(i, 1); if(state.contatosById) delete state.contatosById[id]; mudou = true; } }
+        if(tab === 'crm_conversas'){ var j = state.conversas.findIndex(function(c){ return String(c.id) === id; }); if(j >= 0){ state.conversas.splice(j, 1); if(state.conversasById) delete state.conversasById[id]; mudou = true; } }
+        if(tab === 'crm_etapas'){ var k = state.etapas.findIndex(function(e){ return String(e.id) === id; }); if(k >= 0){ state.etapas.splice(k, 1); mudou = true; } }
+      });
+      delete RECONC[tab];
+    }
+    if(mudou){ try { renderAdiado(); } catch(e){} }
+  } finally { _reconcRodando = false; }
+}
+function avisoNaoSalvou(err){
+  var code = (err && err.code) || '';
+  if(netErroDeRede(err)) toast('Não foi salvo — internet fraca. Tente de novo em instantes.');
+  else if(code === '42501' || /row-level security|permission/i.test(String(err && err.message))) toast('Não foi salvo — você não tem permissão para isso.');
+  else toast('Não foi salvo — erro no servidor. Tente de novo.');
 }
 
 // Nomes de etapas que consideramos "ganho" (pra métricas)
@@ -2057,7 +2178,7 @@ async function _ler(tabela, opts){
   var _t0 = (window.performance && performance.now) ? performance.now() : Date.now(); // .57
   var r = paginar ? await _lerPaginado(mk, tabela) : await mk();
   _bootPerfReg(tabela, _t0, (r && !r.error && r.data) ? r.data.length : null, !!(r && r.error)); // .57
-  if(r.error){ console.error(r.error); return []; }
+  if(r.error){ console.error(r.error); _falhasLeitura[tabela] = true; return []; }
   return r.data || [];
 }
 var _classifColunaIndisponivel = false; // OS-018: vira true se crm_contatos.classificacao ainda não existir
@@ -2074,7 +2195,7 @@ async function _salvar(tabela, obj){
     obj = _limpo; // v163b: ex. _fotoTentada fazia o salvar do contato falhar
   }
   var r = await sb.from(tabela).upsert(obj).select();
-  if(r.error){ console.error(r.error); toast('Erro ao salvar'); return null; }
+  if(r.error){ console.error(r.error); avisoNaoSalvou(r.error); reconcPendente(tabela, obj && obj.id); return null; }
   return r.data ? r.data[0] : null;
 }
 async function _deletar(tabela, id){
@@ -2084,7 +2205,9 @@ async function _deletar(tabela, id){
 }
 async function _update(tabela, id, obj){
   if(!sb) return;
-  await sb.from(tabela).update(obj).eq('id', id);
+  var r = await sb.from(tabela).update(obj).eq('id', id);
+  if(r && r.error){ console.error(r.error); avisoNaoSalvou(r.error); reconcPendente(tabela, id); return false; } // v165
+  return true;
 }
 // ============================================================
 // OS-003 P0 — Autoria de mensagens (M1) + 1ª resposta humana (M2)
@@ -2239,7 +2362,7 @@ async function lerConversasBoot(){
     r = await _lerPaginado(function(){
       return sb.from('crm_conversas').select(base).order('ultima_hora', {ascending:false}).order('id', {ascending:false});
     }, 'crm_conversas');
-    if(r.error){ console.error(r.error); return []; }
+    if(r.error){ console.error(r.error); _falhasLeitura['crm_conversas'] = true; return []; }
     return r.data || [];
   }
   state.encerradaOK = true;
@@ -2410,6 +2533,7 @@ async function carregarTudo(){
   // .55 (lazy loading passos 1 e 2): crm_templates e crm_audios SAÍRAM do boot —
   // nenhuma tela/função/processo automático lê state.templates/state.audios (ficam como []
   // da init). Os índices _res[n] abaixo foram reajustados (−2 a partir de crm_prontas).
+  _falhasLeitura = {}; // v165
   var _res = await Promise.all([
     _ler('crm_etapas'),
     _ler('crm_contatos'),
@@ -2433,6 +2557,8 @@ async function carregarTudo(){
     _ler('crm_etiquetas', {order:{col:'ordem', asc:true}}), // v140
     etqLerVinculos() // v140
   ]);
+  var _bootFalha = bootFalhaCritica(); // v165: leitura essencial falhou → não abre com tela vazia
+  if(_bootFalha){ bootMostrarFalha(_bootFalha); return; }
   state.etapas          = _res[0];
   state.contatos        = _res[1];
   reindexarContatos(); // 1D.3.2
@@ -2605,6 +2731,7 @@ async function crmRessincronizar(motivo){
       try { contatoAoVivo({ eventType: atual ? 'UPDATE' : 'INSERT', new: c }); } catch(e){}
     });
     RESYNC.desde = marco;
+    if(Object.keys(RECONC).length) reconcExecutar();
     if(convsMudaram.length) console.log('[resync] '+convsMudaram.length+' conversa(s) atualizada(s) ('+(motivo||'')+')');
   } catch(e){
     console.warn('[resync] falhou ('+(motivo||'')+'):', e && e.message ? e.message : e);
@@ -2652,6 +2779,7 @@ async function _lerAnalytics(tabela){
   return out;
 }
 async function semearEtapas(){
+  if(!ehComercial()) return; // v165: atendente nunca cria colunas (e o banco também recusa)
   for(var i=0;i<ETAPAS_PADRAO.length;i++){
     var e = { id:novoId(), nome:ETAPAS_PADRAO[i][0], ordem:i, cor:ETAPAS_PADRAO[i][1] };
     await _salvar('crm_etapas', e);
@@ -4461,7 +4589,7 @@ function viewPipelinePage(){
   }
   h += '<button class="btn ghost sm pip-atrasados'+(state.filtroAtrasadosPip?' on':'')+'" onclick="pipToggleAtrasados()" id="btnPipAtrasados">⏰ Atrasados</button>'; // v153
   h += '<div style="flex:1"></div>';
-  h += '<button class="btn ghost sm" onclick="abrirGerenciarEtapas()">'+icon('settings',13)+' Editar etapas</button>';
+  if(ehComercial()) h += '<button class="btn ghost sm" onclick="abrirGerenciarEtapas()">'+icon('settings',13)+' Editar etapas</button>'; // v165: só admin/gestor
   h += '<button class="btn sm" onclick="editarContato()">+ Novo contato</button>';
   h += '</div>';
   var lista = filtrados();
@@ -7838,6 +7966,7 @@ async function abrirConversaContato(cid){
   if(!conv && sb){
     var r = await sb.from('crm_conversas').select('*')
       .eq('instancia', instancia).eq('numero_cliente', num).maybeSingle();
+    if(r.error){ avisoNaoSalvou(r.error); return; } // v165: sem confirmar no banco, não cria conversa nova
     if(r.data){ conv = r.data; state.conversas.unshift(conv); }
   }
   if(!conv){
@@ -14682,6 +14811,7 @@ function abrirContato(id){
   // No mobile abre direto em "detalhes"; desktop mostra Chat + lateral
   state.wpTab = (window.innerWidth < 900) ? 'detalhes' : 'chat';
   procurarOuCriarConversa(c, num).then(function(conv){
+    if(!conv) return; // v165: falhou por rede (já avisou)
     state.workpanelConversa = conv;
     carregarMensagensIniciais(conv.id, 'workpanel').then(function(){ // FASE 1B: só as últimas 100
       renderWorkpanel(c, conv);
@@ -14703,6 +14833,7 @@ async function procurarOuCriarConversa(c, num){
   if(sb){
     var r = await sb.from('crm_conversas').select('*')
       .eq('numero_cliente', num).limit(1);
+    if(r.error){ avisoNaoSalvou(r.error); return null; } // v165: sem confirmar no banco, não cria conversa nova
     if(r.data && r.data.length > 0){ state.conversas.unshift(r.data[0]); return r.data[0]; }
   }
   // Não existe — cria nova. Usa a instância da primeira conexão do negócio do contato
@@ -15298,6 +15429,7 @@ async function excluirContato(id){
 // GERENCIAR ETAPAS
 // ============================================================
 function abrirGerenciarEtapas(){
+  if(!ehComercial()){ toast('Só admin e gestor editam as colunas do funil.'); return; } // v165
   if(!state.metricasPersCarregadas){ carregarMetricasPers().then(function(){ if(document.getElementById('stageMng')) renderGerenciarEtapas(); }); } // v156
   var h = '<h2>Gerenciar etapas do funil</h2>';
   h += '<p class="muted" style="font-size:12.5px;margin-bottom:14px">Renomeie, mude cor, adicione, remova ou reordene arrastando.'+(ehComercial()?' Ao lado do nome: o prazo em horas e o que ele mede (tempo na coluna, sem resposta ao cliente ou sem contato). Estourou, o cartão fica vermelho. Conta só o horário comercial. Vazio = sem prazo.':'')+'</p>';
@@ -19709,6 +19841,13 @@ async function bootstrapUsuarioAtual(){
     var au = res && res.data ? res.data.user : null;
     if(!au) return;
     var existente = state.usuariosById[au.id];
+    if(!existente){
+      // v165: só cria o perfil se o banco CONFIRMAR que ele não existe (antes, uma leitura que falhava
+      // tentava criar de novo e o admin entrava como atendente naquela sessão).
+      var _chkU = await sb.from('crm_usuarios').select('*').eq('id', au.id).maybeSingle();
+      if(_chkU.error){ console.warn('perfil: leitura falhou', _chkU.error); return; }
+      if(_chkU.data){ existente = _chkU.data; state.usuarios.push(existente); state.usuariosById[existente.id] = existente; }
+    }
     if(!existente){
       // .76: NUNCA promover automaticamente a admin. Todo perfil criado pelo navegador nasce no papel
       // mínimo ('atendente'). O admin é semeado no banco (SQL) e a promoção só ocorre por outro admin.
