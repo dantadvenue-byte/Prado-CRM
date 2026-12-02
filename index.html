@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v169';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-02T12:50:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v169-20261202-125000';      // identificador único e crescente do build
+var APP_VERSION  = 'v170';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-02T12:55:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v170-20261202-125500';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -13551,7 +13551,14 @@ function catPreco(v){
 function catRowId(p){ return String((p && (p._rowId != null ? p._rowId : p.id)) || ''); }
 function catMetaKey(rowid, loja){ return String(rowid)+'|'+String(loja); }
 function catMetaDe(p){ return CAT.meta[catMetaKey(catRowId(p), CAT.negocio)] || null; }
-function catFotoDe(p){ var m = catMetaDe(p); return (m && m.foto_url) ? m.foto_url : (p && p.foto ? p.foto : ''); }
+function catFotoDe(p){ var m = catMetaDe(p); return (m && m.foto_url) ? m.foto_url : (p && p.foto ? p.foto : catFotoDoCatalogo(p)); }
+// v170: foto colocada em "Produtos e estoque" (crm_cat_fotos) também vale no catálogo da conversa
+function catFotoDoCatalogo(p){
+  if(!p || typeof CE === 'undefined' || !CE.carregado) return '';
+  var rid = catRowId(p), f = ceFotosDe(rid, null)[0];
+  if(!f){ var vs = ceVarsAtivas(rid); for(var i=0;i<vs.length && !f;i++){ f = ceFotosDe(rid, vs[i].id)[0]; } }
+  return f ? (f.url || f.thumb_url || '') : '';
+}
 function catDescDe(p){ var m = catMetaDe(p); return (m && m.descricao) ? m.descricao : ''; }
 function catSelCount(){ return CAT.ordem.length; }
 // v168: cores com estoque (para a legenda e para a grade do catálogo)
