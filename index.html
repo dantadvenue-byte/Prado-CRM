@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v170';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-02T12:55:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v170-20261202-125500';      // identificador único e crescente do build
+var APP_VERSION  = 'v174';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-02T22:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v174-20261202-223000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -4578,13 +4578,16 @@ function viewPipelinePage(){
   var h = pheaderHtml('Pipeline');
   // Filtro por negócio
   h += '<div class="toolbar" style="margin-bottom:14px">';
+  pipFiltrosCarregar(); // v174
   h += '<span class="muted">Filtrar por:</span>';
   var opts = ['Todos'].concat(NEGOCIOS);
-  h += '<select class="mini" id="fpip" style="padding:7px 12px;border-radius:9px">';
+  h += '<select class="mini" id="fpip" style="padding:7px 12px;border-radius:9px" title="Loja">';
   for(var i=0;i<opts.length;i++){
-    h += '<option'+(opts[i]===state.filtroPipeline?' selected':'')+'>'+esc(opts[i])+'</option>';
+    var _ln0 = opts[i]==='Todos' ? 'Todas as lojas' : (lojaNomeDoNegocio(opts[i]) ? lojaNomeDoNegocio(opts[i])+' ('+opts[i]+')' : opts[i]);
+    h += '<option value="'+esc(opts[i])+'"'+(opts[i]===state.filtroPipeline?' selected':'')+'>'+esc(_ln0)+'</option>';
   }
   h += '</select>';
+  h += pipFiltrosExtrasHtml(); // v174: chip, cidade, situação, ordem
   // v149: filtro por vendedor
   if(pipVeTodos()){
     var fv = state.filtroVendedorPip || '';
@@ -4627,6 +4630,7 @@ function viewPipelinePage(){
   var _nAtras = 0; for(var _a=0; _a<lista.length; _a++){ lista[_a]._pipAtrasado = contatoAtrasado(lista[_a]); if(lista[_a]._pipAtrasado) _nAtras++; }
   h = h.replace('>⏰ Atrasados</button>', '>⏰ Atrasados'+(_nAtras ? ' ('+_nAtras+')' : '')+'</button>');
   if(state.filtroAtrasadosPip) lista = lista.filter(function(c){ return c._pipAtrasado; });
+  lista = pipAplicarFiltrosExtras(lista); // v174
   // v149: valor potencial de cada contato calculado UMA vez (antes: 3x por cartão, varrendo tudo)
   var _prodPorId = {}; (state.produtos||[]).forEach(function(p){ _prodPorId[String(p.id)] = p; });
   var valMap = {};
@@ -4656,7 +4660,7 @@ function viewPipelinePage(){
   for(var i=0;i<state.etapas.length;i++){
     var e = state.etapas[i];
     if(_etapaOculta[e.id]) continue; // v154
-    var cards = (porEtapa[e.id] || []).sort(function(a,b){ return ((b._pipAtrasado?1:0) - (a._pipAtrasado?1:0)) || (_quando(b) - _quando(a)); }); // v155: atrasados no topo
+    var cards = (porEtapa[e.id] || []).sort(pipComparador()); // v174: ordem escolhida (padrão: chegada mais recente no topo)
     var _atrCol = 0; for(var _k=0; _k<cards.length; _k++){ if(cards[_k]._pipAtrasado) _atrCol++; }
     // Soma o lucro potencial dessa etapa
     var totalEtapa = 0;
@@ -4682,9 +4686,70 @@ function viewPipelinePage(){
   setTimeout(function(){ ligarBuscaGlobal(); }, 30);
   return h;
 }
+// ===== v174: Pipeline — chegada, filtros (chip, cidade, situação) e ordem, lembrados por usuário =====
+var PIPF = null;
+function _pipFKey(){ return 'pipF_v174_' + (state.usuario && state.usuario.id ? state.usuario.id : 'x'); }
+function pipFiltrosCarregar(){
+  if(PIPF) return PIPF;
+  PIPF = { chip:'', cidade:'', sit:'', ordem:'recentes' };
+  try { var j = JSON.parse(localStorage.getItem(_pipFKey()) || 'null'); if(j && typeof j === 'object'){ ['chip','cidade','sit','ordem'].forEach(function(k){ if(typeof j[k] === 'string') PIPF[k] = j[k]; }); if(typeof j.loja === 'string' && j.loja) state.filtroPipeline = j.loja; } } catch(e){}
+  if(!PIPF.ordem) PIPF.ordem = 'recentes';
+  return PIPF;
+}
+function pipFiltrosSalvar(){ try { localStorage.setItem(_pipFKey(), JSON.stringify({ chip:PIPF.chip, cidade:PIPF.cidade, sit:PIPF.sit, ordem:PIPF.ordem, loja: state.filtroPipeline || 'Todos' })); } catch(e){} }
+function pipSetF(k, v){ pipFiltrosCarregar(); PIPF[k] = v || ''; if(k === 'ordem' && !v) PIPF.ordem = 'recentes'; pipFiltrosSalvar(); PIP.limite = {}; render(); }
+function pipFiltrosExtrasHtml(){
+  var F = pipFiltrosCarregar(), st = 'padding:7px 12px;border-radius:9px';
+  var o = function(v, t, cur){ return '<option value="'+esc(v)+'"'+(String(cur)===String(v)?' selected':'')+'>'+esc(t)+'</option>'; };
+  var h = '<select class="mini" style="'+st+'" title="Chip" onchange="pipSetF(\'chip\', this.value)">'+o('', 'Todos os chips', F.chip);
+  (state.conexoes||[]).forEach(function(c){ h += o(c.instancia, c.nome_display || c.instancia, F.chip); });
+  h += '</select><select class="mini" style="'+st+'" title="Cidade do cliente" onchange="pipSetF(\'cidade\', this.value)">'+o('', 'Todas as cidades', F.cidade);
+  cidAtivas().forEach(function(c){ h += o(String(c.id), c.nome, F.cidade); });
+  h += '</select><select class="mini" style="'+st+'" title="Situação da conversa" onchange="pipSetF(\'sit\', this.value)">'+o('', 'Todas as situações', F.sit)
+     + o('aguardando', '💬 Aguardando nossa resposta', F.sit) + o('esperando', '⏳ Esperando o cliente', F.sit) + o('respondeu', '↩️ Cliente respondeu', F.sit) + o('semconversa', 'Sem conversa', F.sit) + '</select>';
+  h += '<select class="mini" style="'+st+'" title="Ordenar" onchange="pipSetF(\'ordem\', this.value)">'
+     + o('recentes', '↓ Chegada mais recente', F.ordem) + o('antigos', '↑ Chegada mais antiga', F.ordem) + o('ultima', 'Última mensagem', F.ordem) + o('aguardando', 'Esperando resposta há mais tempo', F.ordem) + '</select>';
+  return h;
+}
+function pipChegadaMs(c){
+  var st = pipStatusDe(c.id), cv = (st && state.conversasById) ? state.conversasById[String(st.conv)] : null;
+  var t = (cv && (cv.lead_entrada_em || cv.criado_em)) || c.criado_em || null;
+  return t ? (Date.parse(t) || 0) : 0;
+}
+function pipChegadaHtml(c){
+  var t = pipChegadaMs(c); if(!t) return '';
+  var hh = (Date.now() - t) / 3600000;
+  var dt = new Date(t), quando = String(dt.getDate()).padStart(2,'0')+'/'+String(dt.getMonth()+1).padStart(2,'0')+' '+String(dt.getHours()).padStart(2,'0')+':'+String(dt.getMinutes()).padStart(2,'0');
+  var cor = hh < 2 ? 'var(--accent2)' : 'var(--muted)';
+  return '<span class="pill" style="font-size:10.5px;color:'+cor+'" title="Chegou em '+quando+'">🕒 há '+fmtTempoEtapa(Math.max(hh, 1/60))+'</span>';
+}
+function pipChipDe(c){ var st = pipStatusDe(c.id), cv = (st && state.conversasById) ? state.conversasById[String(st.conv)] : null; return cv ? (cv.instancia || '') : ''; }
+function pipSituacaoDe(c){
+  var a = PIP.st && PIP.st[String(c.id)]; if(!a) return 'semconversa';
+  var pend = a[1], resp = a[3], ultCli = a[4] ? Date.parse(a[4]) : 0, priHum = a[5] ? Date.parse(a[5]) : 0;
+  return { aguardando: !!pend, esperando: !pend && !!resp, respondeu: !!(ultCli && priHum && ultCli > priHum) };
+}
+function pipAplicarFiltrosExtras(lista){
+  var F = pipFiltrosCarregar();
+  if(F.chip && PIP.st) lista = lista.filter(function(c){ return pipChipDe(c) === F.chip; });
+  if(F.cidade) lista = lista.filter(function(c){ var i = cidadeInfo(null, c); return !!(i && i.cidade && String(i.cidade.id) === String(F.cidade)); });
+  if(F.sit && PIP.st) lista = lista.filter(function(c){ var s = pipSituacaoDe(c); if(F.sit === 'semconversa') return s === 'semconversa'; return s !== 'semconversa' && !!s[F.sit]; });
+  return lista;
+}
+function pipComparador(){
+  var F = pipFiltrosCarregar();
+  var ult = function(c){ var s = pipStatusDe(c.id); return (s && s.ultima) || Date.parse(c.ultimo_contato || c.criado_em || 0) || 0; };
+  if(F.ordem === 'antigos') return function(a, b){ return pipChegadaMs(a) - pipChegadaMs(b); };
+  if(F.ordem === 'ultima') return function(a, b){ return ult(b) - ult(a); };
+  if(F.ordem === 'aguardando') return function(a, b){
+    var pa = (pipStatusDe(a.id) || {}).pend || Infinity, pb = (pipStatusDe(b.id) || {}).pend || Infinity;
+    return (pa - pb) || (pipChegadaMs(b) - pipChegadaMs(a));
+  };
+  return function(a, b){ return pipChegadaMs(b) - pipChegadaMs(a); };
+}
 function ligarFiltroPipeline(){
   var el = document.getElementById('fpip');
-  if(el) el.onchange = function(){ state.filtroPipeline = el.value; PIP.limite = {}; render(); };
+  if(el) el.onchange = function(){ state.filtroPipeline = el.value; pipFiltrosCarregar(); pipFiltrosSalvar(); PIP.limite = {}; render(); };
   var ev = document.getElementById('fpipVend');
   if(ev) ev.onchange = function(){ state.filtroVendedorPip = ev.value; PIP.limite = {}; render(); };
 }
@@ -4829,6 +4894,7 @@ function pipAtualizarRelogios(){
     el.classList.toggle('atrasado', contatoAtrasado(c));
     el.title = cardTituloHtml(c);
     var a = el.querySelector('.pip-st'); if(a) a.innerHTML = convStatusHtml(c);
+    var ch = el.querySelector('.pip-chegou'); if(ch) ch.innerHTML = pipChegadaHtml(c); // v174
     var b = el.querySelector('.pip-novas'); if(b) b.innerHTML = convNovasHtml(c);
     var ab = el.querySelector('.pip-assumir'); if(ab) ab.innerHTML = assumirBotaoHtml(c); // v161
     var rp = el.querySelector('.pip-resp'); if(rp) rp.innerHTML = respCartaoHtml(c); // v162
@@ -4864,6 +4930,7 @@ function cardHtml(c, valorPronto){
   h += '<div class="meta">';
   h += '<span class="pip-resp">'+respCartaoHtml(c)+'</span>'; // v162
   h += '<span class="pip-st">'+convStatusHtml(c)+'</span>'; // v155
+  h += '<span class="pip-chegou">'+pipChegadaHtml(c)+'</span>'; // v174
   if(c.negocio) h += '<span class="pill tag-neg">'+esc(c.negocio)+'</span>';
   h += cidadeBadgeContatoHtml(c); // v139: cidade com cor (confirmada ou sugerida)
   try { h += etqChipsHtml(c.id, 3); } catch(e){} // v140: etiquetas
@@ -11221,8 +11288,6 @@ function abrirCidadesAdmin(){
     if((c.ddds||[]).length) det.push('DDD '+c.ddds.join(', '));
     if((c.negocios||[]).length) det.push(c.negocios.join(', '));
     if((c.instancias||[]).length) det.push('chip '+c.instancias.join(', '));
-    var _lj = lcLojasDaCidade(c.id).map(function(id){ var L = ceLojaPorId(id); return L ? L.nome : null; }).filter(Boolean);
-    if(_lj.length) det.unshift('🏪 '+_lj.join(', '));
     h += '<div class="cid-adm-item"><span class="sw" style="background:'+esc(c.cor)+'"></span>';
     h += '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13.5px">'+esc(c.nome)+' <span class="muted" style="font-weight:500;font-size:11.5px">'+esc(c.uf||'')+(c.ativa===false?' · inativa':'')+'</span></div>';
     h += '<div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(det.join(' · ')||'—')+'</div></div>';
@@ -11237,7 +11302,6 @@ function cidPaletaEscolher(cor){
 }
 function editarCidadeAdmin(id){
   if(!souAdmin()) return;
-  if(!LC.carregado){ abrirModal('<div style="padding:30px;text-align:center;color:var(--muted)">Carregando...</div>'); lcCarregar().then(function(){ if(LC.carregado) editarCidadeAdmin(id); else toast('Não foi possível ler as lojas da cidade. Tente de novo.'); }); return; }
   var l = state.cidades || [];
   var c = id ? cidPorId(id) : null;
   if(!c){
@@ -11254,9 +11318,6 @@ function editarCidadeAdmin(id){
   h += '<input type="color" id="cid_cor" value="'+esc(c.cor)+'" style="width:40px;height:28px;padding:0;border:none;background:none" onchange="cidPaletaEscolher(this.value)"></div></div>';
   h += '<div class="row2"><div class="field"><label>DDDs</label><input id="cid_ddds" value="'+esc((c.ddds||[]).join(', '))+'" placeholder="Ex.: 93"></div>';
   h += '<div class="field"><label>Apelidos</label><input id="cid_apelidos" value="'+esc((c.apelidos||[]).join(', '))+'" placeholder="Ex.: STM"></div></div>';
-  h += '<div class="field"><label>Lojas que atendem esta cidade</label><div class="cid-checks">';
-  (state.lojas||[]).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); }).forEach(function(l){ h += '<label><input type="checkbox" class="cid_loja" value="'+esc(l.id)+'"'+((c.id && lcLojaAtende(l.id, c.id))?' checked':'')+'> '+esc(l.nome||('Loja '+l.id))+'</label>'; });
-  h += '</div><div class="varhint">O estoque é sempre da loja. Aqui você diz quais lojas atendem os clientes desta cidade (vale também no Analytics).</div></div>';
   h += '<div class="field"><label>Negócios desta cidade</label><div class="cid-checks">';
   (typeof NEGOCIOS!=='undefined'?NEGOCIOS:[]).forEach(function(n, i){ h += '<label><input type="checkbox" class="cid_neg" value="'+esc(n)+'"'+((c.negocios||[]).indexOf(n)>=0?' checked':'')+'> '+esc(n)+'</label>'; });
   h += '</div></div>';
@@ -11309,19 +11370,7 @@ async function salvarCidadeAdmin(id, ordem){
       if(!ru.error) (state.contatos||[]).forEach(function(ct){ if(ct.cidade===antiga.nome) ct.cidade = nome; });
     } catch(e){}
   }
-  var _lojasMarcadas = Array.prototype.map.call(document.querySelectorAll('.cid_loja:checked'), function(e){ return String(e.value); });
-  await carregarCidades();
-  try { // v167: grava as lojas que atendem a cidade
-    var _cid = id || (cidadePorNome(nome) || {}).id;
-    if(_cid){
-      var _atuais = lcLojasDaCidade(_cid);
-      var _add = _lojasMarcadas.filter(function(x){ return _atuais.indexOf(x) < 0; }).map(function(x){ return { loja_id: Number(x), cidade_id: Number(_cid) }; });
-      var _del = _atuais.filter(function(x){ return _lojasMarcadas.indexOf(x) < 0; });
-      if(_add.length){ var ra = await sb.from('loja_cidades').insert(_add); if(ra.error) throw ra.error; }
-      if(_del.length){ var rd = await sb.from('loja_cidades').delete().eq('cidade_id', Number(_cid)).in('loja_id', _del.map(Number)); if(rd.error) throw rd.error; }
-      await lcCarregar();
-    }
-  } catch(e){ console.error('loja_cidades', e); toast('Cidade salva, mas as lojas não foram gravadas'); }
+  await carregarCidades(); // v172: lojas × cidades saiu da tela (o catálogo é pela loja do negócio)
   toast('Cidade salva ✓');
   abrirCidadesAdmin();
   cidRedesenharTela();
@@ -11575,8 +11624,11 @@ async function ceCarregar(){
     sb.from('crm_cat_variacoes').select('*').order('ordem',{ascending:true}).order('id',{ascending:true}),
     sb.from('crm_cat_fotos').select('*').order('ordem',{ascending:true}).order('id',{ascending:true}),
     sb.from('crm_cat_estoque').select('*'),
-    lcCarregar()
+    lcCarregar(),
+    nlCarregar(),
+    sb.from('estoque').select('id,qtd:dados->quantidade') // v174: estoque real do Analytics (mesmo número da tela de Estoque)
   ]);
+  try { var _ea = {}; ((r[5] && r[5].data) || []).forEach(function(x){ _ea[String(x.id)] = Number(x.qtd) || 0; }); CE.estAn = _ea; } catch(eEA){ CE.estAn = CE.estAn || {}; }
   for(var i=0;i<3;i++){ if(r[i].error) throw r[i].error; }
   CE.vars = r[0].data || []; CE.fotos = r[1].data || []; CE.est = r[2].data || []; CE.carregado = true;
 }
@@ -11605,6 +11657,21 @@ var LC = { lista: [], carregado: false };
 async function lcCarregar(){
   try { var r = await sb.from('loja_cidades').select('loja_id,cidade_id'); if(!r.error){ LC.lista = r.data || []; LC.carregado = true; } } catch(e){}
   return { data: LC.lista };
+}
+// v172: cada negócio do CRM aponta para uma loja do Analytics (public.crm_negocio_loja)
+var NL = { mapa: {}, carregado: false };
+async function nlCarregar(){
+  try { var r = await sb.from('crm_negocio_loja').select('negocio,loja_id'); if(!r.error){ var m = {}; (r.data||[]).forEach(function(x){ if(x.loja_id) m[x.negocio] = String(x.loja_id); }); NL.mapa = m; NL.carregado = true; } } catch(e){}
+  return { data: NL.mapa };
+}
+function lojaIdDoNegocio(neg){ return neg ? (NL.mapa[neg] || null) : null; }
+function lojaNomeDoNegocio(neg){ var id = lojaIdDoNegocio(neg), L = id ? ceLojaPorId(id) : null; return L ? L.nome : ''; }
+function negociosDaLoja(lojaId){ return Object.keys(NL.mapa).filter(function(n){ return String(NL.mapa[n]) === String(lojaId); }); }
+async function nlDefinirLoja(neg, lojaId){
+  var r = lojaId ? await sb.from('crm_negocio_loja').upsert({ negocio: neg, loja_id: Number(lojaId), atualizado_em: new Date().toISOString() })
+                 : await sb.from('crm_negocio_loja').delete().eq('negocio', neg);
+  if(r.error){ toast('Não foi salvo (só admin ou gestor)'); return false; }
+  await nlCarregar(); toast('Loja do negócio salva ✓'); return true;
 }
 function lcLojaAtende(lojaId, cidId){ return LC.lista.some(function(x){ return String(x.loja_id)===String(lojaId) && String(x.cidade_id)===String(cidId); }); }
 function lcLojasDaCidade(cidId){ return LC.lista.filter(function(x){ return String(x.cidade_id)===String(cidId); }).map(function(x){ return String(x.loja_id); }); }
@@ -11658,13 +11725,17 @@ async function abrirCatalogoEstoque(){
 }
 function ceNoCatalogo(rowid){ return ceVarsDe(rowid).some(function(v){ return v.ativo !== false; }); }
 function ceVarsAtivas(rowid){ return ceVarsDe(rowid).filter(function(v){ return v.ativo !== false; }); }
-// v167: "cidade" aqui = cidade atendida pela loja do produto
-function ceQtdProdutoCidade(rowid, cidId){ var L = ceLojaDoProduto(rowid); if(!L || !lcLojaAtende(L.id, cidId)) return 0; return ceTotalProduto(rowid); }
+// v172: o filtro de "Produtos e estoque" é por LOJA (cidId = id da loja)
+function ceQtdProdutoCidade(rowid, lojaId){ var L = ceLojaDoProduto(rowid); if(!L || String(L.id) !== String(lojaId)) return 0; return ceTotalProduto(rowid); }
+function ceLojasComProdutos(){
+  var ids = {}; (state.produtos||[]).forEach(function(p){ if(p.arquivado) return; var L = ceLojaDoProduto(catRowId(p)); if(L) ids[String(L.id)] = L; });
+  return Object.keys(ids).map(function(k){ return ids[k]; }).sort(function(a,b){ return String(a.nome).localeCompare(String(b.nome)); });
+}
 function ceTotalProduto(rowid){ var t = 0; ceVarsAtivas(rowid).forEach(function(v){ t += ceTotalVar(v.id); }); return t; }
 // baixo = célula que já teve estoque (linha existe) e está em até CE.limite unidades
 function ceCelBaixa(varId, cidId){ return CE.est.some(function(e){ return String(e.variacao_id)===String(varId) && (e.quantidade||0) <= CE.limite; }); }
 function ceTemBaixo(rowid, cidId){
-  if(cidId){ var L = ceLojaDoProduto(rowid); if(!L || !lcLojaAtende(L.id, cidId)) return false; }
+  if(cidId){ var L = ceLojaDoProduto(rowid); if(!L || String(L.id) !== String(cidId)) return false; } // v172: cidId = loja
   return ceVarsAtivas(rowid).some(function(v){ return CE.est.some(function(e){ return String(e.variacao_id)===String(v.id) && (e.quantidade||0) <= CE.limite; }); });
 }
 function ceTela(){
@@ -11676,8 +11747,8 @@ function ceTela(){
   h += '<select id="ceSit" onchange="ceFiltrarSituacao(this.value)">';
   [['catalogo','No catálogo'],['fora','Fora do catálogo'],['baixo','Estoque baixo'],['arquivados','Arquivados'],['todos','Todos']].forEach(function(o){ h += '<option value="'+o[0]+'"'+(CE.situacao===o[0]?' selected':'')+'>'+o[1]+'</option>'; });
   h += '</select></div>';
-  h += '<div class="ce-cids" style="margin-bottom:6px"><button class="ce-cid'+(!CE.filtroCid?' on':'')+'" onclick="ceFiltrarCidade(null)">Todas as cidades</button>';
-  cidAtivas().forEach(function(c){ h += '<button class="ce-cid'+(String(CE.filtroCid)===String(c.id)?' on':'')+'" onclick="ceFiltrarCidade('+Number(c.id)+')"><span class="dot" style="background:'+esc(c.cor)+'"></span>'+esc(c.nome)+'</button>'; });
+  h += '<div class="ce-cids" style="margin-bottom:6px"><button class="ce-cid'+(!CE.filtroCid?' on':'')+'" onclick="ceFiltrarCidade(null)">Todas as lojas</button>';
+  ceLojasComProdutos().forEach(function(L){ h += '<button class="ce-cid'+(String(CE.filtroCid)===String(L.id)?' on':'')+'" onclick="ceFiltrarCidade('+Number(L.id)+')"><span class="dot" style="background:'+esc(L.cor)+'"></span>'+esc(L.nome)+'</button>'; });
   h += '</div>';
   h += '<div class="ce-limite muted">Estoque baixo: até <b>'+CE.limite+'</b> unidade'+(CE.limite===1?'':'s')+' (aparece em vermelho)'+(souAdmin()?'<a onclick="ceAlterarLimite()">alterar</a>':'')+(gest?'':' · <i>somente consulta</i>')+'</div>';
   h += '<div id="ceListaItens">'+ceListaItensHtml()+'</div>';
@@ -11704,7 +11775,7 @@ function ceListaItensHtml(){
     if(sit === 'fora' && (noCat || p.arquivado)) return false;
     if(sit === 'arquivados' && !p.arquivado) return false;
     if(sit === 'baixo' && !(noCat && ceTemBaixo(rid, cid))) return false;
-    if(cid && sit === 'catalogo' && ceQtdProdutoCidade(rid, cid) <= 0) return false;
+    if(cid){ var _Lf = ceLojaDoProduto(rid); if(!_Lf || String(_Lf.id) !== String(cid)) return false; } // v172: filtro por loja
     return true;
   });
   lista.sort(function(a, b){
@@ -11712,7 +11783,7 @@ function ceListaItensHtml(){
     return String(a.nome||'').localeCompare(String(b.nome||''));
   });
   if(!lista.length){
-    var vazio = sit==='catalogo' && cid ? 'Nenhuma loja que atende esta cidade tem estoque.' : (sit==='baixo' ? 'Nenhum produto com estoque baixo.' : 'Nenhum produto encontrado.');
+    var vazio = sit==='catalogo' && cid ? 'Nenhum produto com estoque nesta loja.' : (sit==='baixo' ? 'Nenhum produto com estoque baixo.' : 'Nenhum produto encontrado.');
     return '<div class="empty" style="padding:26px 10px">'+vazio+'</div>';
   }
   return lista.map(ceLinhaHtml).join('');
@@ -11747,7 +11818,7 @@ function ceProduto(rowid){
   if(p && CE.situacao !== 'todos'){ // garante que o produto aparece com o filtro atual
     var noCat = ceNoCatalogo(String(rowid));
     if((CE.situacao==='catalogo' && !noCat) || (CE.situacao==='fora' && noCat) || (CE.situacao==='arquivados' && !p.arquivado) || CE.situacao==='baixo') CE.situacao = 'todos';
-    if(CE.filtroCid && CE.situacao==='catalogo' && ceQtdProdutoCidade(String(rowid), CE.filtroCid) <= 0) CE.filtroCid = null;
+    if(CE.filtroCid){ var _Lx = ceLojaDoProduto(String(rowid)); if(!_Lx || String(_Lx.id) !== String(CE.filtroCid)) CE.filtroCid = null; }
   }
   ceTela();
   setTimeout(function(){ var el = document.getElementById('ceLinha-'+rowid); if(el && el.scrollIntoView) el.scrollIntoView({ block:'nearest' }); }, 30);
@@ -13559,7 +13630,8 @@ function catFotoDoCatalogo(p){
   if(!f){ var vs = ceVarsAtivas(rid); for(var i=0;i<vs.length && !f;i++){ f = ceFotosDe(rid, vs[i].id)[0]; } }
   return f ? (f.url || f.thumb_url || '') : '';
 }
-function catDescDe(p){ var m = catMetaDe(p); return (m && m.descricao) ? m.descricao : ''; }
+// v171: descrição do negócio; se não houver, a descrição do cadastro do produto (Analytics)
+function catDescDe(p){ var m = catMetaDe(p); if(m && m.descricao && String(m.descricao).trim()) return m.descricao; return (p && p.descricao && String(p.descricao).trim()) ? String(p.descricao) : ''; }
 function catSelCount(){ return CAT.ordem.length; }
 // v168: cores com estoque (para a legenda e para a grade do catálogo)
 function catCoresDisponiveis(p){
@@ -13573,7 +13645,11 @@ function catCoresDisponiveis(p){
   });
   return out;
 }
-function catEstoqueDe(p){ var rid = catRowId(p); return (CE.carregado && ceNoCatalogo(rid)) ? ceTotalProduto(rid) : (Number(p && p.quantidade) || 0); }
+function catEstoqueDe(p){ // v174: sempre o estoque real do Analytics (nunca a quantidade digitada no cadastro)
+  var rid = catRowId(p);
+  if(CE.estAn && CE.estAn[rid] != null) return CE.estAn[rid];
+  return (CE.carregado && ceNoCatalogo(rid)) ? ceTotalProduto(rid) : 0;
+}
 function catLegendaComCores(p, desc){
   var cs = catCoresDisponiveis(p).map(function(c){ return c.nome; });
   if(!cs.length) return desc;
@@ -13669,7 +13745,7 @@ function prodAdminGridHtml(){
   for(var i=0;i<lista.length;i++){ var p=lista[i]; var rid=String(p._rowId!=null?p._rowId:p.id);
     h+='<div class="prodadm-item">';
     h+='<div style="min-width:0"><div class="pa-nome">'+esc(p.nome||'Sem nome')+'</div>';
-    h+='<div class="pa-sub">'+esc(catPreco(p.precoVenda))+' · Est: '+(Number(p.quantidade)||0)+(p.loja?(' · '+esc(p.loja)):'')+(p.sku?(' · SKU '+esc(p.sku)):'')+'</div></div>';
+    h+='<div class="pa-sub">'+esc(catPreco(p.precoVenda))+' · Est: '+catEstoqueDe(p)+(p.loja?(' · '+esc(p.loja)):'')+(p.sku?(' · SKU '+esc(p.sku)):'')+'</div></div>';
     h+='<button class="btn sm ghost" onclick="prodAdminEditar(\''+esc(rid)+'\')">Editar</button>';
     h+='</div>';
   }
@@ -13850,20 +13926,23 @@ function negocioDaConversaAtual(){
 
 // --- associação produto ↔ negócio (produtos.dados.negociosHabilitados) ---
 function produtoNegocios(p){ return (p && Array.isArray(p.negociosHabilitados)) ? p.negociosHabilitados.slice() : []; }
-// v168: o produto aparece no catálogo do chat de um negócio quando
-//   (a) a loja dele atende a cidade daquele negócio (crm_cidades.negocios + loja_cidades) e ele está no catálogo, OU
+// v168/v172: o produto aparece no catálogo do chat de um negócio quando
+//   (a) é da loja ligada ao negócio (crm_negocio_loja) e está no catálogo, OU
 //   (b) foi marcado à mão para o negócio (negociosHabilitados — extra, ex.: dropshipping),
 //   e não foi escondido para o negócio (negociosOcultos). Sem estoque continua aparecendo (sob encomenda).
 function produtoMarcadoEm(p, neg){ return produtoNegocios(p).indexOf(neg) >= 0; }
 function produtoOcultoEm(p, neg){ return !!(p && Array.isArray(p.negociosOcultos) && p.negociosOcultos.indexOf(neg) >= 0); }
 function negocioCidadeIds(neg){ return (state.cidades||[]).filter(function(c){ return c && c.ativa !== false && (c.negocios||[]).indexOf(neg) >= 0; }).map(function(c){ return String(c.id); }); }
-function produtoAutoEm(p, neg){
+// v172: automático = o produto é da LOJA ligada ao negócio da conversa (sem passar por cidade)
+function produtoAutoEm(p, neg){ // v174: todo produto ativo da loja (cadastrado no Analytics) — não precisa mais "pôr no catálogo"
   if(!p || p.arquivado || !neg || !CE.carregado) return false;
-  var rid = catRowId(p); if(!ceNoCatalogo(rid)) return false;
-  var L = ceLojaDoProduto(rid); if(!L) return false;
-  return negocioCidadeIds(neg).some(function(cid){ return lcLojaAtende(L.id, cid); });
+  var lojaNeg = lojaIdDoNegocio(neg); if(!lojaNeg) return false;
+  var L = ceLojaDoProduto(catRowId(p)); if(!L) return false;
+  return String(L.id) === String(lojaNeg);
 }
-function produtoHabilitadoEm(p, neg){ if(produtoOcultoEm(p, neg)) return false; return produtoMarcadoEm(p, neg) || produtoAutoEm(p, neg); }
+// v173: catálogo do chat = SÓ os produtos da loja ligada ao negócio (marcação manual de outra loja não vale mais)
+function produtoHabilitadoEm(p, neg){ if(produtoOcultoEm(p, neg)) return false; return produtoAutoEm(p, neg); }
+function produtoDaLojaDoNegocio(p, neg){ var lj = lojaIdDoNegocio(neg); if(!p || !lj || !CE.carregado) return false; var L = ceLojaDoProduto(catRowId(p)); return !!(L && String(L.id) === String(lj)); }
 async function produtoOcultarNoNegocio(rowId, neg, ocultar){
   var p = prodAdminProdPorRowId(rowId); if(!p){ toast('Produto não encontrado'); return false; }
   var lista = Array.isArray(p.negociosOcultos) ? p.negociosOcultos.slice() : [];
@@ -13999,9 +14078,14 @@ function gestRender(){
 function gestCatalogoHtml(){
   var neg = GEST.neg;
   var hab = contarProdutosDoNegocio(neg);
-  var total = (state.produtos||[]).length;
+  var total = (state.produtos||[]).filter(function(p){ return !p.arquivado && produtoDaLojaDoNegocio(p, neg); }).length; // v173
   if(!CE.carregado){ ceCarregar().then(function(){ var g=document.getElementById('gestGrid'); if(g) g.innerHTML=gestCatalogoGridHtml(); gestAtualizarContador(); }).catch(function(){}); }
-  var h = '<p class="muted" style="font-size:12.5px;margin:-2px 0 8px"><b id="gestCount">'+hab+'</b> de '+total+' produto(s) aparecem no catálogo do chat de <b>'+esc(neg)+'</b>. Os <b>automáticos</b> vêm das lojas que atendem a cidade deste negócio; desmarque para esconder. Marque outros para incluir à mão.</p>';
+  if(!NL.carregado){ nlCarregar().then(function(){ if(GEST.neg===neg && GEST.aba==='catalogo'){ try { gestRender(); } catch(e){} } }); }
+  var _lojaSel = lojaIdDoNegocio(neg) || '';
+  var h = '<div class="toolbar" style="gap:8px;margin-bottom:8px;align-items:center"><span style="font-size:12.5px;font-weight:600">Loja deste negócio (Analytics):</span>'
+    + '<select class="inp" style="min-width:200px"'+(souGestor()||souAdmin()?'':' disabled')+' onchange="nlDefinirLoja('+JSON.stringify(neg).replace(/"/g,'&quot;')+', this.value).then(function(){ var g=document.getElementById(\'gestGrid\'); if(g) g.innerHTML=gestCatalogoGridHtml(); gestAtualizarContador(); })">'
+    + '<option value="">— sem loja —</option>'+(state.lojas||[]).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); }).map(function(l){ return '<option value="'+esc(l.id)+'"'+(String(l.id)===String(_lojaSel)?' selected':'')+'>'+esc(l.nome||('Loja '+l.id))+'</option>'; }).join('')+'</select></div>';
+  h += '<p class="muted" style="font-size:12.5px;margin:-2px 0 8px"><b id="gestCount">'+hab+'</b> de '+total+' produto(s) aparecem no catálogo do chat de <b>'+esc(neg)+'</b>. Aqui estão todos os produtos cadastrados no Analytics para esta loja, com o estoque real. Desmarque o que não deve aparecer no catálogo do chat. Produto de outra loja precisa ser cadastrado nesta loja no Analytics.</p>';
   h += '<div class="toolbar" style="gap:8px;margin-bottom:10px">';
   h += '<input id="gestBusca" placeholder="Buscar nome ou SKU..." value="'+esc(GEST.busca||'')+'" style="flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:9px 12px;border-radius:10px">';
   h += '<button class="btn sm" onclick="prodAdminEditar(null)">+ Novo produto</button></div>';
@@ -14012,16 +14096,17 @@ function gestCatalogoHtml(){
 function gestCatalogoGridHtml(){
   var neg = GEST.neg;
   var q=(GEST.busca||'').toLowerCase().trim();
-  var lista=(state.produtos||[]).filter(function(p){ return !q || (p.nome||'').toLowerCase().indexOf(q)>-1 || (p.sku||'').toLowerCase().indexOf(q)>-1; });
+  var lista=(state.produtos||[]).filter(function(p){ return !p.arquivado && produtoDaLojaDoNegocio(p, neg) && (!q || (p.nome||'').toLowerCase().indexOf(q)>-1 || (p.sku||'').toLowerCase().indexOf(q)>-1); }); // v173: só a loja
   lista=lista.slice().sort(function(a,b){ return (a.nome||'').localeCompare(b.nome||''); });
-  if(!lista.length) return '<div class="empty" style="padding:22px 10px">Nenhum produto no catálogo central. Clique em <b>+ Novo produto</b>.</div>';
+  if(!lojaIdDoNegocio(neg)) return '<div class="empty" style="padding:22px 10px">Escolha acima a <b>loja deste negócio</b> para ver o catálogo.</div>';
+  if(!lista.length) return '<div class="empty" style="padding:22px 10px">Nenhum produto ativo nesta loja. Cadastre no Analytics, na loja <b>'+esc(lojaNomeDoNegocio(neg))+'</b>.</div>';
   var h='';
   for(var i=0;i<lista.length;i++){ var p=lista[i]; var rid=String(p._rowId!=null?p._rowId:p.id); var on=produtoHabilitadoEm(p,neg), auto=produtoAutoEm(p,neg);
     h+='<label class="gest-prod'+(on?' on':'')+'">';
     h+='<input type="checkbox" '+(on?'checked':'')+' onchange="gestToggle(\''+esc(rid)+'\', this)">';
     h+='<span class="gp-info"><span class="pa-nome">'+esc(p.nome||'Sem nome')+'</span>';
     var _Lg = CE.carregado ? ceLojaDoProduto(catRowId(p)) : null;
-    h+='<span class="pa-sub">'+esc(catPreco(p.precoVenda))+(p.sku?(' · SKU '+esc(p.sku)):'')+(_Lg?(' · '+esc(_Lg.nome)):(p.loja?(' · '+esc(p.loja)):''))+(auto?(on?' · <b style="color:var(--accent2)">automático</b>':' · <span style="color:var(--danger)">escondido</span>'):'')+(p.arquivado?' · arquivado':'')+'</span></span>';
+    h+='<span class="pa-sub">'+esc(catPreco(p.precoVenda))+(p.sku?(' · SKU '+esc(p.sku)):'')+(_Lg?(' · '+esc(_Lg.nome)):(p.loja?(' · '+esc(p.loja)):''))+' · Est: '+catEstoqueDe(p)+(on?' · <b style="color:var(--accent2)">no chat</b>':' · <span style="color:var(--danger)">escondido</span>')+(p.arquivado?' · arquivado':'')+'</span></span>';
     h+='<span class="gp-edit" onclick="event.preventDefault();event.stopPropagation();prodAdminEditar(\''+esc(rid)+'\')" title="Editar dados centrais">'+icon('pen',14)+'</span>';
     h+='</label>';
   }
@@ -14031,8 +14116,8 @@ async function gestToggle(rowId, cb){
   var desejado = cb.checked;
   cb.disabled = true;
   var _p = prodAdminProdPorRowId(rowId), ok;
-  if(_p && produtoAutoEm(_p, GEST.neg)){ ok = await produtoOcultarNoNegocio(rowId, GEST.neg, !desejado); } // v168: automático → esconder/mostrar
-  else { ok = await toggleProdutoNegocio(rowId, GEST.neg, desejado); if(ok && desejado) ok = await produtoOcultarNoNegocio(rowId, GEST.neg, false); }
+  if(_p && produtoAutoEm(_p, GEST.neg)){ ok = await produtoOcultarNoNegocio(rowId, GEST.neg, !desejado); } // v173: só esconder/mostrar produtos da loja
+  else { cb.checked = !desejado; cb.disabled = false; toast('Só produtos desta loja, no catálogo, podem aparecer no chat'); return; }
   cb.disabled = false;
   try { var _g=document.getElementById('gestGrid'); if(_g && ok){ setTimeout(function(){ _g.innerHTML = gestCatalogoGridHtml(); }, 0); } } catch(e){}
   if(!ok){ cb.checked = !desejado; return; } // reverte visualmente em caso de falha
@@ -14238,13 +14323,14 @@ function catalogoListaHtml(){
     return h;
   }
   var prods = catalogoProdutosLoja();
-  h += '<p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Loja: <b>'+esc(CAT.negocio)+'</b> · '+prods.length+' produto(s) no catálogo</p>';
+  var _ln = lojaNomeDoNegocio(CAT.negocio);
+  h += '<p class="muted" style="font-size:12.5px;margin:-4px 0 8px">Loja: <b>'+esc(_ln || CAT.negocio)+'</b>'+(_ln ? ' <span style="opacity:.7">('+esc(CAT.negocio)+')</span>' : ' <span style="color:var(--danger)">· negócio sem loja ligada</span>')+' · '+prods.length+' produto(s) no catálogo</p>';
   h += '<div style="display:flex;gap:8px;margin-bottom:10px">';
   h += '<input id="catBusca" placeholder="Buscar produto..." value="'+esc(CAT.busca||'')+'" style="flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:9px 12px;border-radius:10px">';
   h += '<button class="btn sm ghost" onclick="catalogoSelecionarTodos()">Selec. todos</button>';
   h += '</div>';
   if(!prods.length){
-    h += '<div class="empty" style="padding:30px 12px;font-size:13px">Nenhum produto para <b>'+esc(CAT.negocio)+'</b>.<br><small>Aparecem aqui os produtos das lojas que atendem a cidade deste negócio (Cidades e cores) e os marcados em <b>Negócios › '+esc(CAT.negocio)+' › Catálogo</b>.</small></div>';
+    h += '<div class="empty" style="padding:30px 12px;font-size:13px">Nenhum produto para <b>'+esc(CAT.negocio)+'</b>.<br><small>Aparecem aqui os produtos da loja ligada a este negócio (Negócios › '+esc(CAT.negocio)+' › Catálogo).</small></div>';
     h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
     return h;
   }
@@ -14321,7 +14407,7 @@ function catalogoEditar(id){
   var foto = catFotoDe(p);
   var temFotoAlt = !!(m && m.foto_url);
   var h = '<h2>Personalizar · '+esc(p.nome||'')+'</h2>';
-  h += '<p class="muted" style="font-size:12px;margin:-4px 0 10px">Loja: <b>'+esc(CAT.negocio)+'</b> · '+esc(catPreco(p.precoVenda))+' · Est: '+(Number(p.quantidade)||0)+'</p>';
+  h += '<p class="muted" style="font-size:12px;margin:-4px 0 10px">Loja: <b>'+esc(lojaNomeDoNegocio(CAT.negocio)||CAT.negocio)+'</b> · '+esc(catPreco(p.precoVenda))+' · Est: '+catEstoqueDe(p)+'</p>';
   h += '<div class="cat-edit-foto"><img id="catEditImg" src="'+esc(foto||'')+'" alt="" onerror="this.style.visibility=\'hidden\'">';
   h += '<div id="catEditFotoLbl" style="font-size:11px;color:var(--muted);margin-top:4px">'+(temFotoAlt?'Foto própria (não altera o Analytics)':'Foto original do Analytics')+'</div></div>';
   h += '<input type="file" id="catEditFile" accept="image/*" style="display:none">';
@@ -14329,7 +14415,7 @@ function catalogoEditar(id){
   h += '<button class="btn sm ghost" id="catEditTrocar">Trocar foto</button>';
   if(temFotoAlt) h += '<button class="btn sm ghost" onclick="catalogoRestaurarFoto(\''+esc(id)+'\')">Voltar à foto original</button>';
   h += '</div>';
-  h += '<div class="field"><label>Descrição comercial (vai como legenda no WhatsApp)</label><textarea id="catEditDesc" rows="4" placeholder="Digite a descrição. Vazio = sem legenda (nada é inventado).">'+esc(catDescDe(p))+'</textarea></div>';
+  h += '<div class="field"><label>Descrição comercial (vai como legenda no WhatsApp)</label><textarea id="catEditDesc" rows="4" placeholder="Digite a descrição. Vazio = usa a descrição do cadastro do produto (Analytics); se também não houver, vai sem legenda.">'+esc(catDescDe(p))+'</textarea></div>';
   h += '<div id="catEditMsg" class="muted" style="font-size:12px;min-height:16px"></div>';
   h += '<div class="modal-actions"><button class="btn ghost" onclick="catalogoVoltarLista()">Voltar</button>';
   h += '<button class="btn" id="catEditSalvar" onclick="catalogoSalvarMeta(\''+esc(id)+'\')">Salvar</button></div>';
@@ -14454,7 +14540,12 @@ async function catalogoEnviar(idsParam){
   var ehRetry = (Object.prototype.toString.call(idsParam)==='[object Array]');
   var ids = ehRetry ? idsParam.slice() : CAT.ordem.slice();
   if(!ids.length){ toast(ehRetry?'Nada a reenviar':'Selecione ao menos um produto'); return; }
-  if(!ehRetry && !confirm('Enviar '+ids.length+' produto(s) (foto + descrição) para esta conversa pelo WhatsApp?')) return;
+  if(!ehRetry){ // v171: avisa quais vão sem descrição
+    var _semDesc = ids.map(function(i){ return catProdutoPorRowId(i); }).filter(function(pp){ return pp && !catDescDe(pp); }).map(function(pp){ return '• '+(pp.nome||'Sem nome'); });
+    var _msg = 'Enviar '+ids.length+' produto(s) (foto + descrição) para esta conversa pelo WhatsApp?';
+    if(_semDesc.length) _msg = 'Atenção: '+_semDesc.length+' produto(s) estão SEM DESCRIÇÃO e vão só com a foto e as cores:\n'+_semDesc.join('\n')+'\n\nPara escrever a descrição, clique no lápis do produto no catálogo.\n\n'+_msg;
+    if(!confirm(_msg)) return;
+  }
   CAT.enviando = true;
   var btn = document.getElementById('catBtnEnviar');
   try { // v146: a trava CAT.enviando é liberada SEMPRE (finally), mesmo com erro inesperado
@@ -15914,11 +16005,12 @@ async function abrirRegistrarVenda(contatoId){
   var hoje = new Date();
   var dataFmt = hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0')+'-'+String(hoje.getDate()).padStart(2,'0');
   var prods = state.produtos.filter(function(p){ return !p.arquivado; }).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); });
-  // v167: produtos das lojas que atendem a cidade do cliente aparecem primeiro
+  // v172: produtos da LOJA ligada ao negócio do contato aparecem primeiro
   var _vInfo = cidadeInfo(null, c), vCid = _vInfo && _vInfo.cidade ? _vInfo.cidade : null;
-  var _lojasCid = vCid ? lcLojasDaCidade(vCid.id) : [];
-  var _atende = function(p){ var L = ceLojaDoProduto(String(p.id)); return !!(L && _lojasCid.indexOf(String(L.id)) >= 0); };
-  var prodsPerto = vCid ? prods.filter(_atende) : [], prodsOutros = vCid ? prods.filter(function(p){ return !_atende(p); }) : prods;
+  if(!NL.carregado){ try { await nlCarregar(); } catch(e){} }
+  var _lojaV = lojaIdDoNegocio(c && c.negocio), _lojaVNome = _lojaV ? ((ceLojaPorId(_lojaV)||{}).nome || '') : '';
+  var _daLoja = function(p){ var L = ceLojaDoProduto(String(p.id)); return !!(L && _lojaV && String(L.id) === String(_lojaV)); };
+  var prodsPerto = _lojaV ? prods.filter(_daLoja) : [], prodsOutros = _lojaV ? prods.filter(function(p){ return !_daLoja(p); }) : prods;
 
   var h = '<h2>Registrar venda</h2>';
   h += '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Baixa o estoque e entra nas vendas e no caixa do Analytics.</div>';
@@ -15927,7 +16019,7 @@ async function abrirRegistrarVenda(contatoId){
   h += '<div class="rec-field"><label>Produto *</label><select id="v_produto" onchange="vndProdutoMudou()"><option value="">— Selecione —</option>';
   var _opt = function(p){ var q = vndQtdProduto(p.id), L = ceLojaDoProduto(String(p.id)); return '<option value="'+esc(p.id)+'">'+esc(p.nome||'Sem nome')+(L?' · '+esc(L.nome):'')+(q>0?' ('+q+' em estoque)':' (SEM ESTOQUE)')+'</option>'; };
   if(prodsPerto.length){
-    h += '<optgroup label="'+esc('Lojas que atendem '+vCid.nome)+'">'+prodsPerto.map(_opt).join('')+'</optgroup>';
+    h += '<optgroup label="'+esc('Loja do cliente: '+_lojaVNome)+'">'+prodsPerto.map(_opt).join('')+'</optgroup>';
     h += '<optgroup label="Outras lojas">'+prodsOutros.map(_opt).join('')+'</optgroup>';
   } else { h += prodsOutros.map(_opt).join(''); }
   h += '</select></div>';
