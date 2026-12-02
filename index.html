@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v166';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-01T19:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v166-20261201-193000';      // identificador único e crescente do build
+var APP_VERSION  = 'v167';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-02T01:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v167-20261202-013000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -10975,6 +10975,7 @@ async function carregarCidades(){
     var r = await sb.from('crm_cidades').select('*').order('ordem',{ascending:true}).order('nome',{ascending:true});
     if(!r.error){ state.cidades = r.data || []; indexarCidades(); }
   } catch(e){}
+  try { await lcCarregar(); } catch(e){}
 }
 function cidadePorNome(nome){
   var s = String(nome||'').trim(); if(!s) return null;
@@ -11192,6 +11193,8 @@ function abrirCidadesAdmin(){
     if((c.ddds||[]).length) det.push('DDD '+c.ddds.join(', '));
     if((c.negocios||[]).length) det.push(c.negocios.join(', '));
     if((c.instancias||[]).length) det.push('chip '+c.instancias.join(', '));
+    var _lj = lcLojasDaCidade(c.id).map(function(id){ var L = ceLojaPorId(id); return L ? L.nome : null; }).filter(Boolean);
+    if(_lj.length) det.unshift('🏪 '+_lj.join(', '));
     h += '<div class="cid-adm-item"><span class="sw" style="background:'+esc(c.cor)+'"></span>';
     h += '<div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13.5px">'+esc(c.nome)+' <span class="muted" style="font-weight:500;font-size:11.5px">'+esc(c.uf||'')+(c.ativa===false?' · inativa':'')+'</span></div>';
     h += '<div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(det.join(' · ')||'—')+'</div></div>';
@@ -11222,6 +11225,9 @@ function editarCidadeAdmin(id){
   h += '<input type="color" id="cid_cor" value="'+esc(c.cor)+'" style="width:40px;height:28px;padding:0;border:none;background:none" onchange="cidPaletaEscolher(this.value)"></div></div>';
   h += '<div class="row2"><div class="field"><label>DDDs</label><input id="cid_ddds" value="'+esc((c.ddds||[]).join(', '))+'" placeholder="Ex.: 93"></div>';
   h += '<div class="field"><label>Apelidos</label><input id="cid_apelidos" value="'+esc((c.apelidos||[]).join(', '))+'" placeholder="Ex.: STM"></div></div>';
+  h += '<div class="field"><label>Lojas que atendem esta cidade</label><div class="cid-checks">';
+  (state.lojas||[]).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); }).forEach(function(l){ h += '<label><input type="checkbox" class="cid_loja" value="'+esc(l.id)+'"'+((c.id && lcLojaAtende(l.id, c.id))?' checked':'')+'> '+esc(l.nome||('Loja '+l.id))+'</label>'; });
+  h += '</div><div class="varhint">O estoque é sempre da loja. Aqui você diz quais lojas atendem os clientes desta cidade (vale também no Analytics).</div></div>';
   h += '<div class="field"><label>Negócios desta cidade</label><div class="cid-checks">';
   (typeof NEGOCIOS!=='undefined'?NEGOCIOS:[]).forEach(function(n, i){ h += '<label><input type="checkbox" class="cid_neg" value="'+esc(n)+'"'+((c.negocios||[]).indexOf(n)>=0?' checked':'')+'> '+esc(n)+'</label>'; });
   h += '</div></div>';
@@ -11274,7 +11280,19 @@ async function salvarCidadeAdmin(id, ordem){
       if(!ru.error) (state.contatos||[]).forEach(function(ct){ if(ct.cidade===antiga.nome) ct.cidade = nome; });
     } catch(e){}
   }
+  var _lojasMarcadas = Array.prototype.map.call(document.querySelectorAll('.cid_loja:checked'), function(e){ return String(e.value); });
   await carregarCidades();
+  try { // v167: grava as lojas que atendem a cidade
+    var _cid = id || (cidadePorNome(nome) || {}).id;
+    if(_cid){
+      var _atuais = lcLojasDaCidade(_cid);
+      var _add = _lojasMarcadas.filter(function(x){ return _atuais.indexOf(x) < 0; }).map(function(x){ return { loja_id: Number(x), cidade_id: Number(_cid) }; });
+      var _del = _atuais.filter(function(x){ return _lojasMarcadas.indexOf(x) < 0; });
+      if(_add.length){ var ra = await sb.from('loja_cidades').insert(_add); if(ra.error) throw ra.error; }
+      if(_del.length){ var rd = await sb.from('loja_cidades').delete().eq('cidade_id', Number(_cid)).in('loja_id', _del.map(Number)); if(rd.error) throw rd.error; }
+      await lcCarregar();
+    }
+  } catch(e){ console.error('loja_cidades', e); toast('Cidade salva, mas as lojas não foram gravadas'); }
   toast('Cidade salva ✓');
   abrirCidadesAdmin();
   cidRedesenharTela();
@@ -11527,9 +11545,10 @@ async function ceCarregar(){
   var r = await Promise.all([
     sb.from('crm_cat_variacoes').select('*').order('ordem',{ascending:true}).order('id',{ascending:true}),
     sb.from('crm_cat_fotos').select('*').order('ordem',{ascending:true}).order('id',{ascending:true}),
-    sb.from('crm_cat_estoque').select('*')
+    sb.from('crm_cat_estoque').select('*'),
+    lcCarregar()
   ]);
-  for(var i=0;i<r.length;i++){ if(r[i].error) throw r[i].error; }
+  for(var i=0;i<3;i++){ if(r[i].error) throw r[i].error; }
   CE.vars = r[0].data || []; CE.fotos = r[1].data || []; CE.est = r[2].data || []; CE.carregado = true;
 }
 // v166: mudança de estoque vinda de outro lugar (Analytics, outra pessoa) → recarrega e redesenha
@@ -11551,7 +11570,30 @@ function ceFotosDe(rowid, varId){
   return CE.fotos.filter(function(f){ return String(f.produto_rowid)===String(rowid) && String(f.variacao_id||'')===String(varId||''); })
     .sort(function(a,b){ return (a.ordem-b.ordem)||(a.id-b.id); });
 }
-function ceEstDe(varId){ var m={}; CE.est.forEach(function(e){ if(String(e.variacao_id)===String(varId)) m[String(e.cidade_id)] = e.quantidade; }); return m; }
+// v167: o estoque é da LOJA do produto (não há mais estoque por cidade). As cidades que cada loja
+// atende ficam em public.loja_cidades (editável aqui no cadastro de cidades e no Analytics).
+var LC = { lista: [] };
+async function lcCarregar(){
+  try { var r = await sb.from('loja_cidades').select('loja_id,cidade_id'); if(!r.error) LC.lista = r.data || []; } catch(e){}
+  return { data: LC.lista };
+}
+function lcLojaAtende(lojaId, cidId){ return LC.lista.some(function(x){ return String(x.loja_id)===String(lojaId) && String(x.cidade_id)===String(cidId); }); }
+function lcLojasDaCidade(cidId){ return LC.lista.filter(function(x){ return String(x.cidade_id)===String(cidId); }).map(function(x){ return String(x.loja_id); }); }
+function ceLojaPorId(id){ var l = state.lojas||[]; for(var i=0;i<l.length;i++){ if(String(l[i].id)===String(id)) return { id:Number(l[i].id), nome:l[i].nome||('Loja '+id), cor:'#8b5cf6' }; } return null; }
+function ceLojaDoProduto(rid){
+  var vs = ceVarsDe(rid);
+  for(var i=0;i<CE.est.length;i++){ var e = CE.est[i]; if(e.loja_id && vs.some(function(v){ return String(v.id)===String(e.variacao_id); })){ var a = ceLojaPorId(e.loja_id); if(a) return a; } }
+  var p = ceProd(rid); if(!p || !p.loja) return null;
+  var l = state.lojas||[];
+  for(var j=0;j<l.length;j++){ if(String(l[j].id)===String(p.loja) || String(l[j]._rowId)===String(p.loja) || (l[j].nome && l[j].nome===p.loja)) return { id:Number(l[j].id), nome:l[j].nome, cor:'#8b5cf6' }; }
+  return null;
+}
+function ceEstDe(varId){
+  var m = {}, v = ceVar(varId), L = v ? ceLojaDoProduto(v.produto_rowid) : null, k = String(L ? L.id : 0), tem = false, t = 0;
+  CE.est.forEach(function(e){ if(String(e.variacao_id)===String(varId)){ t += (e.quantidade||0); tem = true; } });
+  if(tem) m[k] = t;
+  return m;
+}
 function ceTotalVar(varId){ var t=0; CE.est.forEach(function(e){ if(String(e.variacao_id)===String(varId)) t += (e.quantidade||0); }); return t; }
 function ceNomeVar(v){ var n=[v.modelo, v.cor_nome].filter(function(x){ return x && String(x).trim(); }).join(' · '); return n || 'Padrão'; }
 function cePrecoVar(v, p){ return (v && v.preco != null && v.preco !== '') ? Number(v.preco) : Number(p && p.precoVenda || 0); }
@@ -11562,8 +11604,8 @@ function ceCapaProduto(rowid){
   var p = ceProd(rowid); return (p && p.foto && /^https?:/i.test(p.foto)) ? p.foto : '';
 }
 function ceChipsEstoque(varId, soComEstoque){
-  var m = ceEstDe(varId), h = '';
-  cidAtivas().forEach(function(c){
+  var m = ceEstDe(varId), h = '', v0 = ceVar(varId), L0 = v0 ? ceLojaDoProduto(v0.produto_rowid) : null;
+  (L0 ? [L0] : []).forEach(function(c){
     var q = m[String(c.id)];
     if(q == null && soComEstoque) return;
     if(soComEstoque && !(q > 0)) return;
@@ -11587,12 +11629,14 @@ async function abrirCatalogoEstoque(){
 }
 function ceNoCatalogo(rowid){ return ceVarsDe(rowid).some(function(v){ return v.ativo !== false; }); }
 function ceVarsAtivas(rowid){ return ceVarsDe(rowid).filter(function(v){ return v.ativo !== false; }); }
-function ceQtdProdutoCidade(rowid, cidId){ var t = 0; ceVarsAtivas(rowid).forEach(function(v){ t += (ceEstDe(v.id)[String(cidId)] || 0); }); return t; }
+// v167: "cidade" aqui = cidade atendida pela loja do produto
+function ceQtdProdutoCidade(rowid, cidId){ var L = ceLojaDoProduto(rowid); if(!L || !lcLojaAtende(L.id, cidId)) return 0; return ceTotalProduto(rowid); }
 function ceTotalProduto(rowid){ var t = 0; ceVarsAtivas(rowid).forEach(function(v){ t += ceTotalVar(v.id); }); return t; }
 // baixo = célula que já teve estoque (linha existe) e está em até CE.limite unidades
-function ceCelBaixa(varId, cidId){ return CE.est.some(function(e){ return String(e.variacao_id)===String(varId) && String(e.cidade_id)===String(cidId) && (e.quantidade||0) <= CE.limite; }); }
+function ceCelBaixa(varId, cidId){ return CE.est.some(function(e){ return String(e.variacao_id)===String(varId) && (e.quantidade||0) <= CE.limite; }); }
 function ceTemBaixo(rowid, cidId){
-  return ceVarsAtivas(rowid).some(function(v){ return CE.est.some(function(e){ return String(e.variacao_id)===String(v.id) && (!cidId || String(e.cidade_id)===String(cidId)) && (e.quantidade||0) <= CE.limite; }); });
+  if(cidId){ var L = ceLojaDoProduto(rowid); if(!L || !lcLojaAtende(L.id, cidId)) return false; }
+  return ceVarsAtivas(rowid).some(function(v){ return CE.est.some(function(e){ return String(e.variacao_id)===String(v.id) && (e.quantidade||0) <= CE.limite; }); });
 }
 function ceTela(){
   var gest = ceGestao();
@@ -11639,7 +11683,7 @@ function ceListaItensHtml(){
     return String(a.nome||'').localeCompare(String(b.nome||''));
   });
   if(!lista.length){
-    var vazio = sit==='catalogo' && cid ? 'Nenhum produto com estoque nesta cidade.' : (sit==='baixo' ? 'Nenhum produto com estoque baixo.' : 'Nenhum produto encontrado.');
+    var vazio = sit==='catalogo' && cid ? 'Nenhuma loja que atende esta cidade tem estoque.' : (sit==='baixo' ? 'Nenhum produto com estoque baixo.' : 'Nenhum produto encontrado.');
     return '<div class="empty" style="padding:26px 10px">'+vazio+'</div>';
   }
   return lista.map(ceLinhaHtml).join('');
@@ -11651,11 +11695,8 @@ function ceLinhaHtml(p){
   var variaPreco = precos.some(function(x){ return x !== pmin; });
   var dots = ''; vs.filter(function(v){ return v.cor_hex; }).slice(0, 6).forEach(function(v){ dots += '<span title="'+esc(ceNomeVar(v))+'" style="background:'+esc(v.cor_hex)+'"></span>'; });
   var chips = '';
-  cidAtivas().forEach(function(c){
-    if(CE.filtroCid && String(CE.filtroCid) !== String(c.id)) return;
-    var qq = ceQtdProdutoCidade(rid, c.id); if(!(qq > 0)) return;
-    chips += '<span class="cid-badge cid-confirmada" style="--cid:'+esc(c.cor)+';background:'+cidHexRgba(c.cor,.22)+';border-color:'+cidHexRgba(c.cor,.75)+'">'+esc(c.nome)+' '+qq+'</span>';
-  });
+  var Lj = ceLojaDoProduto(rid), qq = ceTotalProduto(rid);
+  if(Lj && noCat && qq > 0) chips += '<span class="cid-badge cid-confirmada" style="--cid:'+esc(Lj.cor)+';background:'+cidHexRgba(Lj.cor,.22)+';border-color:'+cidHexRgba(Lj.cor,.75)+'">'+esc(Lj.nome)+' '+qq+'</span>';
   var capa = ceCapaProduto(rid);
   var sub = (variaPreco?'a partir de ':'')+catPreco(pmin)+(noCat?(' · '+vs.length+' variaç'+(vs.length===1?'ão':'ões')+' · total '+ceTotalProduto(rid)):'')+(ceTemBaixo(rid, CE.filtroCid)&&noCat?' · <span style="color:var(--danger)">estoque baixo</span>':'');
   var h = '<div class="ce-linha'+(aberto?' aberta':'')+'" id="ceLinha-'+esc(rid)+'"><div class="ce-linha-top" onclick="ceAbrirProduto(\''+esc(rid)+'\')">';
@@ -11689,7 +11730,7 @@ function ceDetalheHtml(p){
   [['estoque','Variações e estoque'],['fotos','Fotos ('+nf+')'],['historico','Histórico'],['dados','Dados']].forEach(function(a){ h += '<button class="'+(CE.aba===a[0]?'on':'')+'" onclick="ceAba(\''+a[0]+'\')">'+a[1]+'</button>'; });
   h += '</div>';
   if(CE.aba === 'estoque'){
-    if(!vs.length) h += '<p class="muted" style="font-size:13px">Este produto ainda não está no catálogo.'+(gest?' Ao pôr no catálogo ele ganha a variação “Padrão” e você pode lançar o estoque por cidade.':'')+'</p>';
+    if(!vs.length) h += '<p class="muted" style="font-size:13px">Este produto ainda não está no catálogo.'+(gest?' Ao pôr no catálogo ele ganha a variação “Padrão” e você pode lançar o estoque da loja.':'')+'</p>';
     else h += ceMatrizHtml(rid);
   } else if(CE.aba === 'fotos'){
     h += '<div class="muted" style="font-size:12px;margin-bottom:8px">Fotos gerais do produto. As fotos de cada cor ficam em “Editar” na variação.</div>';
@@ -11706,7 +11747,7 @@ function ceDetalheHtml(p){
     h += '<div><div class="muted" style="font-size:11px">Estoque no Analytics</div><b>'+(Number(p.quantidade)||0)+'</b></div>';
     h += '</div>';
     if(p.descricao) h += '<div style="font-size:12.5px;margin-top:8px;white-space:pre-wrap">'+esc(p.descricao)+'</div>';
-    h += '<div class="varhint" style="margin-top:8px">Nome, preço base e custo ficam no Analytics. O estoque do catálogo é por cor e cidade (aba “Variações e estoque”).</div>';
+    h += '<div class="varhint" style="margin-top:8px">Nome, preço base e custo ficam no Analytics. O estoque do catálogo é por cor, na loja do produto (aba “Variações e estoque”).</div>';
     if(gest) h += '<button class="btn sm ghost" style="margin-top:8px" onclick="ceEditarDados(\''+esc(rid)+'\')">Editar dados do produto</button>';
   }
   if(gest){
@@ -11726,18 +11767,14 @@ function ceCelulaHtml(v, c, gest){
 }
 // colunas da tabela: só as cidades onde este produto já tem estoque lançado + as que o admin/gestor acrescentou agora
 CE.colExtra = CE.colExtra || {};
-function ceCidadesDoProduto(rid){
-  var ids = {}; ceVarsDe(rid).forEach(function(v){ CE.est.forEach(function(e){ if(String(e.variacao_id)===String(v.id)) ids[String(e.cidade_id)] = 1; }); });
-  (CE.colExtra[rid]||[]).forEach(function(id){ ids[String(id)] = 1; });
-  return cidAtivas().filter(function(c){ return ids[String(c.id)]; });
-}
+function ceCidadesDoProduto(rid){ var L = ceLojaDoProduto(rid); return L ? [L] : []; } // v167: a "coluna" é a loja do produto
 function ceAddColunaCidade(rid, cidId){ if(!cidId) return; CE.colExtra[rid] = (CE.colExtra[rid]||[]).concat([String(cidId)]); ceRenderLista(); }
 function ceMatrizHtml(rid){
   var p = ceProd(rid), gest = ceGestao(), cs = ceCidadesDoProduto(rid);
-  var faltam = cidAtivas().filter(function(c){ return cs.indexOf(c) < 0; });
+  var faltam = [];
   var addCid = (gest && faltam.length) ? ('<select onchange="ceAddColunaCidade(\''+esc(rid)+'\', this.value)" style="background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:6px 8px;border-radius:9px;font-family:inherit;font-size:12px"><option value="">+ Cidade</option>'+faltam.map(function(c){ return '<option value="'+Number(c.id)+'">'+esc(c.nome)+'</option>'; }).join('')+'</select>') : '';
   if(!cs.length){
-    return '<p class="muted" style="font-size:13px">'+(gest?'Nenhuma cidade com estoque ainda. Escolha a cidade para lançar o estoque:':'Sem estoque em nenhuma cidade.')+'</p>'+(addCid?('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+addCid+'<button class="btn sm ghost" onclick="ceVariacaoForm(\''+esc(rid)+'\',0)">+ Variação</button></div>'):'');
+    return '<p class="muted" style="font-size:13px">'+'Este produto não tem loja cadastrada no Analytics. Escolha a loja do produto em “Editar dados do produto” para lançar o estoque.'+'</p>'+(addCid?('<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+addCid+'<button class="btn sm ghost" onclick="ceVariacaoForm(\''+esc(rid)+'\',0)">+ Variação</button></div>'):'');
   }
   var vs = ceVarsDe(rid).slice().sort(function(a,b){ return ((a.ativo===false)-(b.ativo===false)) || (a.ordem-b.ordem) || (a.id-b.id); });
   var h = '<div class="ce-mat-wrap"><table class="ce-mat"><tr><th>Variação</th><th>Preço</th>';
@@ -11783,10 +11820,10 @@ async function ceCarregarHistorico(rowid){
   if(!(r.data||[]).length){ el.textContent = 'Nenhum movimento ainda.'; return; }
   var hh = '';
   r.data.forEach(function(mv){
-    var c = cidPorId(mv.cidade_id), v = ceVar(mv.variacao_id);
+    var c = ceLojaPorId(mv.loja_id) || cidPorId(mv.cidade_id), v = ceVar(mv.variacao_id);
     var quando = new Date(mv.quando); var dt = isNaN(quando) ? '' : quando.toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
     hh += '<div class="ce-mov"><span class="d '+(mv.delta>=0?'pos':'neg')+'">'+(mv.delta>0?'+':'')+mv.delta+'</span>';
-    hh += '<span style="flex:1;min-width:0;color:var(--ink)">'+esc(v ? ceNomeVar(v) : 'variação removida')+' · '+esc(c ? c.nome : ('cidade '+mv.cidade_id))+' → '+mv.saldo_apos+' · '+esc(CE_MOTIVOS[mv.motivo]||mv.motivo)+(mv.obs?(' · <span class="muted">'+esc(mv.obs)+'</span>'):'')+'</span>';
+    hh += '<span style="flex:1;min-width:0;color:var(--ink)">'+esc(v ? ceNomeVar(v) : 'variação removida')+' · '+esc(c ? c.nome : '—')+' → '+mv.saldo_apos+' · '+esc(CE_MOTIVOS[mv.motivo]||mv.motivo)+(mv.obs?(' · <span class="muted">'+esc(mv.obs)+'</span>'):'')+'</span>';
     hh += '<span>'+esc(dt)+(mv.usuario?(' · '+esc(usuarioNome(mv.usuario)||'')):'')+'</span></div>';
   });
   el.innerHTML = hh;
@@ -12032,16 +12069,16 @@ async function ceEstoque(varId){
   if(!(r.data||[]).length){ el.textContent = 'Nenhum movimento ainda.'; return; }
   var hh = '';
   r.data.forEach(function(mv){
-    var c = cidPorId(mv.cidade_id);
+    var c = ceLojaPorId(mv.loja_id) || cidPorId(mv.cidade_id);
     var quando = new Date(mv.quando); var dt = isNaN(quando) ? '' : quando.toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
     hh += '<div class="ce-mov"><span class="d '+(mv.delta>=0?'pos':'neg')+'">'+(mv.delta>0?'+':'')+mv.delta+'</span>';
-    hh += '<span style="flex:1;min-width:0;color:var(--ink)">'+esc(c ? c.nome : ('cidade '+mv.cidade_id))+' → '+mv.saldo_apos+' · '+esc(CE_MOTIVOS[mv.motivo]||mv.motivo)+(mv.obs?(' · <span class="muted">'+esc(mv.obs)+'</span>'):'')+'</span>';
+    hh += '<span style="flex:1;min-width:0;color:var(--ink)">'+esc(c ? c.nome : '—')+' → '+mv.saldo_apos+' · '+esc(CE_MOTIVOS[mv.motivo]||mv.motivo)+(mv.obs?(' · <span class="muted">'+esc(mv.obs)+'</span>'):'')+'</span>';
     hh += '<span>'+esc(dt)+(mv.usuario?(' · '+esc(usuarioNome(mv.usuario)||'')):'')+'</span></div>';
   });
   el.innerHTML = hh;
 }
 function ceAlterarQtd(varId, cidadeId){
-  var v = ceVar(varId), c = cidPorId(cidadeId); if(!v || !c) return;
+  var v = ceVar(varId), c = ceLojaPorId(cidadeId) || ceLojaDoProduto(v ? v.produto_rowid : null); if(!v || !c) return;
   var atual = ceEstDe(varId)[String(cidadeId)] || 0;
   var h = '<h2>Alterar estoque</h2>';
   h += '<p class="muted" style="font-size:12.5px;margin:-6px 0 10px">'+esc(ceNomeVar(v))+' · '+esc(c.nome)+' · hoje: <b>'+atual+'</b></p>';
@@ -12058,7 +12095,7 @@ async function ceSalvarQtd(varId, cidadeId){
   var msg = document.getElementById('ceq_msg');
   if(!isFinite(n) || n < 0 || Math.floor(n) !== n){ if(msg){ msg.style.color='var(--danger)'; msg.textContent='Informe um número inteiro, 0 ou mais.'; } return; }
   var btn = document.getElementById('ceq_btn'); if(btn){ btn.disabled = true; btn.textContent = 'Salvando...'; }
-  var r; try { r = await sb.rpc('crm_cat_ajustar_estoque', { p_variacao: varId, p_cidade: cidadeId, p_nova: n, p_motivo: val('ceq_motivo'), p_obs: val('ceq_obs') }); } catch(e){ r = { error:e }; }
+  var r; try { r = await sb.rpc('crm_cat_ajustar_estoque', { p_variacao: varId, p_cidade: null, p_nova: n, p_motivo: val('ceq_motivo'), p_obs: val('ceq_obs') }); } catch(e){ r = { error:e }; }
   if(btn){ btn.disabled = false; btn.textContent = 'Salvar'; }
   var d = r && r.data ? ((typeof r.data === 'string') ? JSON.parse(r.data) : r.data) : null;
   if(r.error || !d || !d.ok){
@@ -12067,8 +12104,8 @@ async function ceSalvarQtd(varId, cidadeId){
     return;
   }
   var achou = false;
-  CE.est.forEach(function(x){ if(String(x.variacao_id)===String(varId) && String(x.cidade_id)===String(cidadeId)){ x.quantidade = n; achou = true; } });
-  if(!achou) CE.est.push({ variacao_id: varId, cidade_id: cidadeId, quantidade: n });
+  CE.est.forEach(function(x){ if(String(x.variacao_id)===String(varId)){ x.quantidade = n; achou = true; } });
+  if(!achou) CE.est.push({ variacao_id: varId, loja_id: (d && d.loja_id) || cidadeId, quantidade: n });
   toast('Estoque atualizado ✓');
   var _vq = ceVar(varId); CE.aba = 'estoque'; if(_vq) ceProduto(_vq.produto_rowid); else ceTela();
 }
@@ -15789,21 +15826,28 @@ async function abrirRegistrarVenda(contatoId){
   var hoje = new Date();
   var dataFmt = hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0')+'-'+String(hoje.getDate()).padStart(2,'0');
   var prods = state.produtos.filter(function(p){ return !p.arquivado; }).slice().sort(function(a,b){ return String(a.nome||'').localeCompare(String(b.nome||'')); });
+  // v167: produtos das lojas que atendem a cidade do cliente aparecem primeiro
+  var _vInfo = cidadeInfo(null, c), vCid = _vInfo && _vInfo.cidade ? _vInfo.cidade : null;
+  var _lojasCid = vCid ? lcLojasDaCidade(vCid.id) : [];
+  var _atende = function(p){ var L = ceLojaDoProduto(String(p.id)); return !!(L && _lojasCid.indexOf(String(L.id)) >= 0); };
+  var prodsPerto = vCid ? prods.filter(_atende) : [], prodsOutros = vCid ? prods.filter(function(p){ return !_atende(p); }) : prods;
 
   var h = '<h2>Registrar venda</h2>';
   h += '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Baixa o estoque e entra nas vendas e no caixa do Analytics.</div>';
   h += '<div class="rec-form">';
   h += '<div class="rec-field"><label>Cliente</label><div style="padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:13.5px">'+esc(c.nome)+(c.negocio?' · <span class="muted">'+esc(c.negocio)+'</span>':'')+'</div></div>';
   h += '<div class="rec-field"><label>Produto *</label><select id="v_produto" onchange="vndProdutoMudou()"><option value="">— Selecione —</option>';
-  prods.forEach(function(p){
-    var q = vndQtdProduto(p.id);
-    h += '<option value="'+esc(p.id)+'">'+esc(p.nome||'Sem nome')+(q>0?' ('+q+' em estoque)':' (SEM ESTOQUE)')+'</option>';
-  });
+  var _opt = function(p){ var q = vndQtdProduto(p.id), L = ceLojaDoProduto(String(p.id)); return '<option value="'+esc(p.id)+'">'+esc(p.nome||'Sem nome')+(L?' · '+esc(L.nome):'')+(q>0?' ('+q+' em estoque)':' (SEM ESTOQUE)')+'</option>'; };
+  if(prodsPerto.length){
+    h += '<optgroup label="'+esc('Lojas que atendem '+vCid.nome)+'">'+prodsPerto.map(_opt).join('')+'</optgroup>';
+    h += '<optgroup label="Outras lojas">'+prodsOutros.map(_opt).join('')+'</optgroup>';
+  } else { h += prodsOutros.map(_opt).join(''); }
   h += '</select></div>';
   h += '<div class="rec-row" id="v_varLinha" style="display:none">';
   h += '<div class="rec-field"><label>Cor / variação *</label><select id="v_var" onchange="vndVarMudou()"></select></div>';
-  h += '<div class="rec-field"><label>Cidade do estoque *</label><select id="v_cidade"></select></div>';
+  h += '<div class="rec-field"><label>Estoque</label><div id="v_lojaEst" style="padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:13px">—</div></div>';
   h += '</div>';
+  h += '<div class="rec-field"><label>Cidade do cliente</label><select id="v_cidade"><option value="">—</option>'+cidAtivas().map(function(x){ return '<option value="'+x.id+'"'+(vCid && String(vCid.id)===String(x.id)?' selected':'')+'>'+esc(x.nome)+'</option>'; }).join('')+'</select></div>';
   h += '<div class="rec-row">';
   h += '<div class="rec-field"><label>Quantidade *</label><input id="v_qtd" type="number" min="1" value="1"></div>';
   h += '<div class="rec-field" style="flex:2"><label>Preço praticado (unitário) *</label><input id="v_preco" placeholder="R$ 0,00"></div>';
@@ -15852,11 +15896,10 @@ function vndProdutoMudou(){
   } else if(linha){ linha.style.display = 'none'; }
   atualizarPreviewVenda();
 }
-function vndVarMudou(){
-  var vid = val('v_var'); var sel = document.getElementById('v_cidade'); if(!sel) return;
-  var m = vid ? ceEstDe(vid) : {};
-  var cids = cidAtivas().filter(function(c){ return (m[String(c.id)]||0) > 0; });
-  sel.innerHTML = cids.length ? cids.map(function(c){ return '<option value="'+c.id+'">'+esc(c.nome)+' ('+m[String(c.id)]+')</option>'; }).join('') : '<option value="">Sem estoque em nenhuma cidade</option>';
+function vndVarMudou(){ // v167: o estoque é o da loja do produto
+  var vid = val('v_var'), el = document.getElementById('v_lojaEst'); if(!el) return;
+  var v = vid ? ceVar(vid) : null, L = v ? ceLojaDoProduto(v.produto_rowid) : null;
+  el.textContent = L ? (L.nome + ' · ' + ceTotalVar(vid) + ' un') : 'Produto sem loja';
 }
 function onProdutoVendaChange(){ vndProdutoMudou(); }
 
@@ -15879,7 +15922,7 @@ function vndErroAmigavel(m){
   m = String(m||'');
   if(m.indexOf('estoque_insuficiente') >= 0) return 'Estoque insuficiente: ' + m.split('estoque_insuficiente:').pop().trim();
   if(m.indexOf('escolha_a_cor') >= 0) return 'Escolha a cor/variação';
-  if(m.indexOf('cidade_obrigatoria') >= 0) return 'Escolha a cidade do estoque';
+  if(m.indexOf('cidade_obrigatoria') >= 0 || m.indexOf('loja_obrigatoria') >= 0) return 'O produto não tem loja cadastrada no Analytics';
   if(m.indexOf('sem_permissao') >= 0) return 'Sem permissão (só admin ou gestor)';
   if(m.indexOf('produto_inexistente') >= 0) return 'Produto não encontrado no Analytics';
   return m.slice(0, 160);
@@ -15892,9 +15935,8 @@ async function salvarVenda(contatoId){
   if(!p){ toast('Selecione o produto'); return; }
   var unificado = vndUnificado(p.id);
   var varId = unificado ? val('v_var') : '';
-  var cidId = unificado ? val('v_cidade') : '';
+  var cidId = val('v_cidade'); // v167: cidade do CLIENTE (relatório); o estoque é o da loja do produto
   if(unificado && !varId){ toast('Escolha a cor/variação'); return; }
-  if(unificado && !cidId){ toast('Sem estoque dessa variação em nenhuma cidade'); return; }
   var caixaId = val('v_caixa');
   if(!caixaId){ toast('Selecione o caixa'); return; }
   var precoReais = (parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10)) / 100;
@@ -15921,7 +15963,7 @@ async function salvarVenda(contatoId){
   };
   var btn = document.getElementById('v_btnSalvar'); if(btn){ btn.disabled = true; btn.textContent = 'Registrando...'; }
   try {
-    var r = await sb.rpc('crm_venda_estoque_registrar', { p_venda: venda, p_cor: null, p_cidade: cidId ? Number(cidId) : null });
+    var r = await sb.rpc('crm_venda_estoque_registrar', { p_venda: venda, p_cor: null, p_cidade: null, p_cidade_cliente: cidId ? Number(cidId) : null });
     if(r.error) throw new Error(vndErroAmigavel(r.error.message));
     venda.id = r.data && r.data.id || venda.id;
     if(state.vendas) state.vendas.push(venda);
