@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v167';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-02T01:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v167-20261202-013000';      // identificador único e crescente do build
+var APP_VERSION  = 'v169';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-02T12:50:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v169-20261202-125000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -2607,6 +2607,7 @@ async function carregarTudo(){
   if(!ehComercial() && (state.tab==='inicio' || state.tab==='negocios' || state.tab==='conexoes' || state.tab==='gestao' || !state.tab)){ state.tab = 'conversas'; }
   if(souGestor() && (state.tab==='negocios' || state.tab==='conexoes' || state.tab==='ia_kb' || state.tab==='ia_fluxos' || state.tab==='ia_lab')){ state.tab = 'gestao'; }
   state.bootReady = true;
+  try { ceCarregar().catch(function(e){ console.warn('v168 catálogo no boot:', e); }); } catch(e){} // v168: catálogo do chat e lojas×cidades prontos
   atualizarRodapeUsuario(); // OS-025 Problema 4: identidade real no rodapé
   // .76 CORREÇÃO: NÃO reabrir conversas arquivadas no boot.
   // Antes (Bug 3): "arquivada && nao_lidas>0 => reabrir". Como o webhook incrementa nao_lidas mesmo
@@ -6745,9 +6746,36 @@ function calcularDuracaoPresence(tipo, conteudo){
   return 1500;
 }
 
+// v169: o WhatsApp só entrega foto em JPG/PNG. WebP (e outros) era aceito pela API mas NUNCA chegava
+// ao cliente (ficava com o reloginho). Converte para JPG no navegador antes de enviar.
+async function imgParaJpeg(blob, maxLado, qualidade){
+  maxLado = maxLado || 1600; qualidade = qualidade || 0.85;
+  var url = URL.createObjectURL(blob);
+  try {
+    var img = await new Promise(function(res, rej){ var i = new Image(); i.onload = function(){ res(i); }; i.onerror = function(){ rej(new Error('imagem_invalida')); }; i.src = url; });
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    var k = Math.min(1, maxLado / Math.max(w, h)); w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    var ctx = cv.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+    var out = await new Promise(function(res){ cv.toBlob(res, 'image/jpeg', qualidade); });
+    if(!out) throw new Error('conversao_falhou');
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+function imgPrecisaConverter(blob, mediaUrl){
+  if(blob && blob.type) return /^image\//i.test(blob.type) && !/^image\/(jpe?g|png)$/i.test(blob.type);
+  return !!(mediaUrl && /\.(webp|gif|avif|heic|heif|bmp|tiff?)(\?|#|$)/i.test(String(mediaUrl)));
+}
 async function enviarMidiaEvolution(tipoEvo, blob, nomeArq, caption, mediaUrl, convAlvo){
   var conv = convAlvo || convAtiva(); // v148: sempre a conversa onde o envio COMEÇOU
   if(!conv) throw new Error('Sem conversa ativa');
+  if(tipoEvo === 'image' && imgPrecisaConverter(blob, mediaUrl)){ // v169
+    var _orig = blob || await (await fetch(mediaUrl)).blob();
+    if(!blob || imgPrecisaConverter(_orig, null) || /webp/i.test(_orig.type||'')){
+      blob = await imgParaJpeg(_orig); mediaUrl = null;
+      nomeArq = String(nomeArq || 'imagem').replace(/\.[a-z0-9]{2,5}$/i, '') + '.jpg';
+    }
+  }
 
   // ROTEAMENTO POR PROVEDOR (inerte com ZAPI_ATIVA=false). Conexão Z-API envia por URL pública:
   // usa a mediaUrl quando já é http(s); senão sobe o blob ao storage e envia a URL ao proxy.
@@ -11209,6 +11237,7 @@ function cidPaletaEscolher(cor){
 }
 function editarCidadeAdmin(id){
   if(!souAdmin()) return;
+  if(!LC.carregado){ abrirModal('<div style="padding:30px;text-align:center;color:var(--muted)">Carregando...</div>'); lcCarregar().then(function(){ if(LC.carregado) editarCidadeAdmin(id); else toast('Não foi possível ler as lojas da cidade. Tente de novo.'); }); return; }
   var l = state.cidades || [];
   var c = id ? cidPorId(id) : null;
   if(!c){
@@ -11572,9 +11601,9 @@ function ceFotosDe(rowid, varId){
 }
 // v167: o estoque é da LOJA do produto (não há mais estoque por cidade). As cidades que cada loja
 // atende ficam em public.loja_cidades (editável aqui no cadastro de cidades e no Analytics).
-var LC = { lista: [] };
+var LC = { lista: [], carregado: false };
 async function lcCarregar(){
-  try { var r = await sb.from('loja_cidades').select('loja_id,cidade_id'); if(!r.error) LC.lista = r.data || []; } catch(e){}
+  try { var r = await sb.from('loja_cidades').select('loja_id,cidade_id'); if(!r.error){ LC.lista = r.data || []; LC.carregado = true; } } catch(e){}
   return { data: LC.lista };
 }
 function lcLojaAtende(lojaId, cidId){ return LC.lista.some(function(x){ return String(x.loja_id)===String(lojaId) && String(x.cidade_id)===String(cidId); }); }
@@ -13525,6 +13554,25 @@ function catMetaDe(p){ return CAT.meta[catMetaKey(catRowId(p), CAT.negocio)] || 
 function catFotoDe(p){ var m = catMetaDe(p); return (m && m.foto_url) ? m.foto_url : (p && p.foto ? p.foto : ''); }
 function catDescDe(p){ var m = catMetaDe(p); return (m && m.descricao) ? m.descricao : ''; }
 function catSelCount(){ return CAT.ordem.length; }
+// v168: cores com estoque (para a legenda e para a grade do catálogo)
+function catCoresDisponiveis(p){
+  if(!p || !CE.carregado) return [];
+  var vistos = {}, out = [];
+  ceVarsAtivas(catRowId(p)).forEach(function(v){
+    var nome = String(v.cor_nome || v.modelo || '').trim(); if(!nome) return;
+    if(!(ceTotalVar(v.id) > 0)) return;
+    var k = nome.toLowerCase(); if(vistos[k]) return; vistos[k] = 1;
+    out.push({ nome: nome.charAt(0).toUpperCase() + nome.slice(1), hex: v.cor_hex || '', qtd: ceTotalVar(v.id) });
+  });
+  return out;
+}
+function catEstoqueDe(p){ var rid = catRowId(p); return (CE.carregado && ceNoCatalogo(rid)) ? ceTotalProduto(rid) : (Number(p && p.quantidade) || 0); }
+function catLegendaComCores(p, desc){
+  var cs = catCoresDisponiveis(p).map(function(c){ return c.nome; });
+  if(!cs.length) return desc;
+  var linha = (cs.length === 1 ? 'Cor disponível: ' : 'Cores disponíveis: ') + cs.join(', ');
+  return desc ? (linha + '\n\n' + desc) : linha;
+}
 function catProdutoPorRowId(rowid){
   rowid = String(rowid);
   for(var i=0;i<(state.produtos||[]).length;i++){ if(catRowId(state.produtos[i])===rowid) return state.produtos[i]; }
@@ -13537,7 +13585,7 @@ function catalogoProdutosLoja(){
   // (produtos.dados.negociosHabilitados). Sem aproximar por loja; sem misturar
   // negócios; sem exibir todo o catálogo global. Estoque não filtra (dropshipping).
   return (state.produtos||[]).filter(function(p){
-    return produtoHabilitadoEm(p, negocio);
+    return !p.arquivado && produtoHabilitadoEm(p, negocio);
   }).sort(function(a,b){ return (a.nome||'').localeCompare(b.nome||''); });
 }
 // Carrega metadados (descrição + foto_url) de crm_produto_catalogo para o mapa em memória.
@@ -13561,6 +13609,7 @@ async function carregarCatalogoMeta(){
 async function catalogoAtualizarEmBackground(){
   var tarefas = [];
   tarefas.push((async function(){ try{ await recarregarProdutos(); }catch(e){ console.warn('cat produtos bg:', e); } })());
+  tarefas.push((async function(){ try{ await ceCarregar(); }catch(e){ console.warn('cat estoque bg:', e); } })()); // v168
   if(!CAT.metaCarregado || (Date.now() - (CAT.metaEm||0)) > CAT_META_TTL){
     tarefas.push((async function(){ try{ await carregarCatalogoMeta(); }catch(e){ console.warn('cat meta bg:', e); } })());
   }
@@ -13578,6 +13627,7 @@ async function abrirCatalogo(){
   CAT.negocio = negocioDaConversaAtual() || (c && c.negocio ? c.negocio : null); // v147
   // ABERTURA INSTANTÂNEA: monta a lista a partir de state.produtos JÁ em memória (boot/refresh/realtime)
   // e do cache de meta. Nada de recarregar o app inteiro aqui — isso era a causa dos ~10s.
+  if(!CE.carregado){ abrirModal('<div style="padding:34px;text-align:center;color:var(--muted)">Carregando catálogo...</div>'); try { await ceCarregar(); } catch(e){ console.warn('catálogo:', e); } }
   abrirModal(catalogoListaHtml());
   var bi = document.getElementById('catBusca'); if(bi) bi.oninput = catalogoFiltrar;
   // Em segundo plano (sem bloquear a UI): atualiza produtos (leve) e meta se vencida; re-render só o grid.
@@ -13707,7 +13757,9 @@ async function prodAdminUploadFoto(ev){
   setMsg('Enviando foto...','var(--muted)');
   try {
     if(!sb) throw new Error('sem conexão');
-    var url=await salvarMidiaNoStorage(f, PA_FOTO_EXT[tipo], 'prod');
+    var _ext = PA_FOTO_EXT[tipo];
+    if(tipo === 'image/webp'){ try { f = await imgParaJpeg(f, 1600, 0.88); _ext = 'jpg'; } catch(eC){ console.warn('conversão webp→jpg:', eC); } } // v169: WhatsApp não entrega WebP
+    var url=await salvarMidiaNoStorage(f, _ext, 'prod');
     if(!url) throw new Error('upload falhou');
     // só troca a referência DEPOIS do upload bem-sucedido (não apaga a antiga antes)
     var campo=document.getElementById('pa_foto'); if(campo) campo.value=url;
@@ -13791,7 +13843,29 @@ function negocioDaConversaAtual(){
 
 // --- associação produto ↔ negócio (produtos.dados.negociosHabilitados) ---
 function produtoNegocios(p){ return (p && Array.isArray(p.negociosHabilitados)) ? p.negociosHabilitados.slice() : []; }
-function produtoHabilitadoEm(p, neg){ return produtoNegocios(p).indexOf(neg) >= 0; }
+// v168: o produto aparece no catálogo do chat de um negócio quando
+//   (a) a loja dele atende a cidade daquele negócio (crm_cidades.negocios + loja_cidades) e ele está no catálogo, OU
+//   (b) foi marcado à mão para o negócio (negociosHabilitados — extra, ex.: dropshipping),
+//   e não foi escondido para o negócio (negociosOcultos). Sem estoque continua aparecendo (sob encomenda).
+function produtoMarcadoEm(p, neg){ return produtoNegocios(p).indexOf(neg) >= 0; }
+function produtoOcultoEm(p, neg){ return !!(p && Array.isArray(p.negociosOcultos) && p.negociosOcultos.indexOf(neg) >= 0); }
+function negocioCidadeIds(neg){ return (state.cidades||[]).filter(function(c){ return c && c.ativa !== false && (c.negocios||[]).indexOf(neg) >= 0; }).map(function(c){ return String(c.id); }); }
+function produtoAutoEm(p, neg){
+  if(!p || p.arquivado || !neg || !CE.carregado) return false;
+  var rid = catRowId(p); if(!ceNoCatalogo(rid)) return false;
+  var L = ceLojaDoProduto(rid); if(!L) return false;
+  return negocioCidadeIds(neg).some(function(cid){ return lcLojaAtende(L.id, cid); });
+}
+function produtoHabilitadoEm(p, neg){ if(produtoOcultoEm(p, neg)) return false; return produtoMarcadoEm(p, neg) || produtoAutoEm(p, neg); }
+async function produtoOcultarNoNegocio(rowId, neg, ocultar){
+  var p = prodAdminProdPorRowId(rowId); if(!p){ toast('Produto não encontrado'); return false; }
+  var lista = Array.isArray(p.negociosOcultos) ? p.negociosOcultos.slice() : [];
+  var idx = lista.indexOf(neg);
+  if(ocultar && idx < 0) lista.push(neg); else if(!ocultar && idx >= 0) lista.splice(idx, 1); else return true;
+  var r = await _salvarAnalytics('produtos', { negociosOcultos: lista }, rowId);
+  if(!r){ toast('Não foi possível salvar'); return false; }
+  p.negociosOcultos = lista; return true;
+}
 function contarProdutosDoNegocio(neg){
   var n=0; for(var i=0;i<(state.produtos||[]).length;i++){ if(produtoHabilitadoEm(state.produtos[i], neg)) n++; } return n;
 }
@@ -13919,7 +13993,8 @@ function gestCatalogoHtml(){
   var neg = GEST.neg;
   var hab = contarProdutosDoNegocio(neg);
   var total = (state.produtos||[]).length;
-  var h = '<p class="muted" style="font-size:12.5px;margin:-2px 0 8px"><b id="gestCount">'+hab+'</b> de '+total+' produto(s) do catálogo central habilitado(s) para <b>'+esc(neg)+'</b>. Marque para habilitar neste negócio.</p>';
+  if(!CE.carregado){ ceCarregar().then(function(){ var g=document.getElementById('gestGrid'); if(g) g.innerHTML=gestCatalogoGridHtml(); gestAtualizarContador(); }).catch(function(){}); }
+  var h = '<p class="muted" style="font-size:12.5px;margin:-2px 0 8px"><b id="gestCount">'+hab+'</b> de '+total+' produto(s) aparecem no catálogo do chat de <b>'+esc(neg)+'</b>. Os <b>automáticos</b> vêm das lojas que atendem a cidade deste negócio; desmarque para esconder. Marque outros para incluir à mão.</p>';
   h += '<div class="toolbar" style="gap:8px;margin-bottom:10px">';
   h += '<input id="gestBusca" placeholder="Buscar nome ou SKU..." value="'+esc(GEST.busca||'')+'" style="flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:9px 12px;border-radius:10px">';
   h += '<button class="btn sm" onclick="prodAdminEditar(null)">+ Novo produto</button></div>';
@@ -13934,11 +14009,12 @@ function gestCatalogoGridHtml(){
   lista=lista.slice().sort(function(a,b){ return (a.nome||'').localeCompare(b.nome||''); });
   if(!lista.length) return '<div class="empty" style="padding:22px 10px">Nenhum produto no catálogo central. Clique em <b>+ Novo produto</b>.</div>';
   var h='';
-  for(var i=0;i<lista.length;i++){ var p=lista[i]; var rid=String(p._rowId!=null?p._rowId:p.id); var on=produtoHabilitadoEm(p,neg);
+  for(var i=0;i<lista.length;i++){ var p=lista[i]; var rid=String(p._rowId!=null?p._rowId:p.id); var on=produtoHabilitadoEm(p,neg), auto=produtoAutoEm(p,neg);
     h+='<label class="gest-prod'+(on?' on':'')+'">';
     h+='<input type="checkbox" '+(on?'checked':'')+' onchange="gestToggle(\''+esc(rid)+'\', this)">';
     h+='<span class="gp-info"><span class="pa-nome">'+esc(p.nome||'Sem nome')+'</span>';
-    h+='<span class="pa-sub">'+esc(catPreco(p.precoVenda))+(p.sku?(' · SKU '+esc(p.sku)):'')+(p.loja?(' · '+esc(p.loja)):'')+'</span></span>';
+    var _Lg = CE.carregado ? ceLojaDoProduto(catRowId(p)) : null;
+    h+='<span class="pa-sub">'+esc(catPreco(p.precoVenda))+(p.sku?(' · SKU '+esc(p.sku)):'')+(_Lg?(' · '+esc(_Lg.nome)):(p.loja?(' · '+esc(p.loja)):''))+(auto?(on?' · <b style="color:var(--accent2)">automático</b>':' · <span style="color:var(--danger)">escondido</span>'):'')+(p.arquivado?' · arquivado':'')+'</span></span>';
     h+='<span class="gp-edit" onclick="event.preventDefault();event.stopPropagation();prodAdminEditar(\''+esc(rid)+'\')" title="Editar dados centrais">'+icon('pen',14)+'</span>';
     h+='</label>';
   }
@@ -13947,8 +14023,11 @@ function gestCatalogoGridHtml(){
 async function gestToggle(rowId, cb){
   var desejado = cb.checked;
   cb.disabled = true;
-  var ok = await toggleProdutoNegocio(rowId, GEST.neg, desejado);
+  var _p = prodAdminProdPorRowId(rowId), ok;
+  if(_p && produtoAutoEm(_p, GEST.neg)){ ok = await produtoOcultarNoNegocio(rowId, GEST.neg, !desejado); } // v168: automático → esconder/mostrar
+  else { ok = await toggleProdutoNegocio(rowId, GEST.neg, desejado); if(ok && desejado) ok = await produtoOcultarNoNegocio(rowId, GEST.neg, false); }
   cb.disabled = false;
+  try { var _g=document.getElementById('gestGrid'); if(_g && ok){ setTimeout(function(){ _g.innerHTML = gestCatalogoGridHtml(); }, 0); } } catch(e){}
   if(!ok){ cb.checked = !desejado; return; } // reverte visualmente em caso de falha
   var lbl = cb.closest('.gest-prod'); if(lbl) lbl.classList.toggle('on', desejado);
   // atualiza o contador no cabeçalho
@@ -14158,7 +14237,7 @@ function catalogoListaHtml(){
   h += '<button class="btn sm ghost" onclick="catalogoSelecionarTodos()">Selec. todos</button>';
   h += '</div>';
   if(!prods.length){
-    h += '<div class="empty" style="padding:30px 12px;font-size:13px">Nenhum produto habilitado para <b>'+esc(CAT.negocio)+'</b>.<br><small>Habilite produtos em <b>Negócios › '+esc(CAT.negocio)+' › Catálogo</b>.</small></div>';
+    h += '<div class="empty" style="padding:30px 12px;font-size:13px">Nenhum produto para <b>'+esc(CAT.negocio)+'</b>.<br><small>Aparecem aqui os produtos das lojas que atendem a cidade deste negócio (Cidades e cores) e os marcados em <b>Negócios › '+esc(CAT.negocio)+' › Catálogo</b>.</small></div>';
     h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
     return h;
   }
@@ -14193,7 +14272,9 @@ function catalogoCardHtml(p){
   h += '<div class="cat-info" onclick="catalogoToggle(\''+esc(id)+'\')">';
   h += '<div class="cat-nome">'+esc(p.nome||'Sem nome')+'</div>';
   h += '<div class="cat-preco">'+esc(catPreco(p.precoVenda))+'</div>';
-  h += '<div class="cat-est">Est: '+(Number(p.quantidade)||0)+'</div>';
+  var _est = catEstoqueDe(p), _cs = catCoresDisponiveis(p);
+  h += '<div class="cat-est">'+(_est > 0 ? 'Est: '+_est : '<span style="color:var(--warn,#f59e0b)">sob encomenda</span>')+'</div>';
+  if(_cs.length) h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin:3px 0">'+_cs.map(function(c){ return '<span title="'+esc(c.nome+' ('+c.qtd+')')+'" style="display:inline-flex;align-items:center;gap:3px;font-size:10.5px;color:var(--muted)"><span style="width:10px;height:10px;border-radius:50%;background:'+esc(c.hex||'transparent')+';border:1px '+(c.hex?'solid rgba(255,255,255,.3)':'dashed var(--muted)')+'"></span>'+esc(c.nome)+'</span>'; }).join('')+'</div>';
   h += '<div class="cat-badges">';
   if(!temDesc) h += '<span class="cat-badge cat-badge-warn">sem descrição</span>';
   if(temFotoAlt) h += '<span class="cat-badge">foto própria</span>';
@@ -14386,7 +14467,7 @@ async function catalogoEnviar(idsParam){
     var id = ids[i];
     var p = catProdutoPorRowId(id);
     if(!p || !produtoHabilitadoEm(p, CAT.negocio)){ statusSet(id, (p&&p.nome)||id, 'pulado', 'não habilitado para '+CAT.negocio); continue; }
-    var legenda = catDescDe(p); // pode ser vazia; não inventa
+    var legenda = catLegendaComCores(p, catDescDe(p)); // v168: + "Cores disponíveis: ..." (só cores com estoque)
     try {
       await catEnviarComTimeout(enviarProdutoCatalogo(p, legenda, conv), CAT_ENVIO_TIMEOUT);
       statusSet(id, p.nome, 'ok', '');
