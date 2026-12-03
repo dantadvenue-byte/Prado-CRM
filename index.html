@@ -1533,9 +1533,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v174';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-02T22:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v174-20261202-223000';      // identificador único e crescente do build
+var APP_VERSION  = 'v176';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-03T14:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v176-20261203-140000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -2825,6 +2825,9 @@ async function ligarRealtime(){
     .subscribe();
 
   // v142: troca de responsável (assumir/atribuir/transferir) — tira da lista do vendedor a conversa que passou a outro
+  sb.channel('crm-notif-rt') // v175: avisos do relógio de resposta chegam na hora
+    .on('postgres_changes', {event:'INSERT', schema:'public', table:'crm_notificacoes'}, function(payload){ try { slaNotifAoChegar(payload && payload.new); } catch(e){} })
+    .subscribe();
   sb.channel('crm-atend-rt')
     .on('postgres_changes', {event:'INSERT', schema:'public', table:'crm_atendimento_hist'}, function(payload){
       privAoMudarResponsavel(payload && payload.new);
@@ -2885,6 +2888,15 @@ async function ligarRealtime(){
           atualizarConversaNoDom(nova, mudouHora);
         }
       }
+      try{ // v176: responsável mudou (assumiu ao responder, transferência...) -> filtros do Pipeline na hora
+        if(PIP.resp && nova.contato_id){
+          var _rk = String(nova.contato_id), _ra = PIP.st && PIP.st[_rk];
+          if((!_ra || String(_ra[0]) === String(nova.id)) && String(PIP.resp[_rk] || '') !== String(nova.assigned_user_id || '')){
+            PIP.resp[_rk] = nova.assigned_user_id || null;
+            if(state.tab === 'pipeline') renderAdiado();
+          }
+        }
+      }catch(_){}
       try{ pipAgendarAtualizacao(); }catch(_){} // v155: bolinha de mensagens novas
       atualizarBadgeNaoLidas();
   };
@@ -3050,11 +3062,129 @@ async function ligarRealtime(){
     .subscribe();
 }
 
+// ===== v175: painel do vendedor (aguardando / respondidos / esperando cliente) + tempo de espera =====
+// Horário do relógio: seg–sex 08:00–12:00 e 13:30–18:00 (Brasília, UTC-3). Mesma regra do banco (crm_minutos_uteis).
+var PNL = { d: null, em: 0, carregando: false };
+function slaMinutosUteis(t0, t1){
+  if(!(t1 > t0)) return 0;
+  var OFF = -180 * 60000, DIA = 86400000, a = t0 + OFF, b = t1 + OFF, tot = 0;
+  var d0 = Math.floor(a / DIA), d1 = Math.floor(b / DIA); if(d1 - d0 > 60) d0 = d1 - 60;
+  for(var d = d0; d <= d1; d++){
+    var wd = new Date(d * DIA).getUTCDay(); if(wd === 0 || wd === 6) continue;
+    [[480, 720], [810, 1080]].forEach(function(s){ var x = Math.max(a, d*DIA + s[0]*60000), y = Math.min(b, d*DIA + s[1]*60000); if(y > x) tot += (y - x); });
+  }
+  return tot / 60000;
+}
+async function pnlCarregar(){
+  if(PNL.carregando || !sb || !state.usuario) return;
+  PNL.carregando = true;
+  try {
+    var r = await comTempoLimite(Promise.resolve(sb.rpc('crm_vendedor_painel')), 20000, 'painel');
+    if(r && !r.error){
+      var d = r.data; if(typeof d === 'string'){ try { d = JSON.parse(d); } catch(_){ d = null; } }
+      if(d && d.espera){
+        var set = function(arr){ var o = {}; (arr||[]).forEach(function(id){ o[String(id)] = 1; }); return o; };
+        d._ag = set(d.aguardando); d._es = set(d.esperando); d._sr = set(d.semresp); d._rp = set(d.respondidos);
+        PNL.d = d; PNL.em = Date.now();
+        pnlAtualizarTela();
+      }
+    }
+  } catch(e){ console.warn('painel:', e && e.message); }
+  finally { PNL.carregando = false; }
+}
+function pnlAgendar(){ clearTimeout(window._pnlT); window._pnlT = setTimeout(pnlCarregar, 3500); }
+setInterval(function(){ try { if(state.usuario) pnlCarregar(); } catch(e){} }, 60000);
+setInterval(function(){ try { pnlAtualizarEsperas(); } catch(e){} }, 60000);
+function pnlNum(k){ var d = PNL.d; return d && d[k] ? d[k].length : 0; }
+function pnlFaixaHtml(){
+  if(!state.usuario) return '';
+  var f = state.filtroPainel || '', ok = !!PNL.d;
+  var ag = pnlNum('aguardando'), rp = pnlNum('respondidos'), es = pnlNum('esperando'), sr = pnlNum('semresp');
+  var bt = function(k, num, rot, cor, bg){
+    var on = f === k;
+    return '<button class="pnl-bt'+(on?' on':'')+'" onclick="pnlFiltrar(\''+k+'\')" style="flex:1;min-width:0;border:1px solid '+(on?cor:'var(--line)')+';background:'+(on?bg:'transparent')+';border-radius:10px;padding:6px 4px;cursor:pointer;text-align:center;color:var(--txt,inherit)">'
+      + '<div style="font-size:20px;font-weight:800;line-height:1.1;color:'+cor+'">'+(ok?num:'…')+'</div><div style="font-size:10.5px;color:var(--muted);line-height:1.15">'+rot+'</div></button>';
+  };
+  var h = '<div class="pnl-faixa" style="display:flex;gap:6px;margin:0 0 8px">';
+  h += bt('aguardando', ag, '🔴 Aguardando você', ag > 0 ? '#ef4444' : 'var(--muted)', 'rgba(239,68,68,.12)');
+  h += bt('respondidos', rp, '✅ Respondidos hoje', 'var(--accent2,#22c55e)', 'rgba(34,197,94,.12)');
+  h += bt('esperando', es, '⏳ Esperando cliente', '#f59e0b', 'rgba(245,158,11,.12)');
+  h += '</div>';
+  if(sr > 0 || f === 'semresp') h += '<button onclick="pnlFiltrar(\'semresp\')" style="width:100%;margin:-2px 0 8px;border:1px dashed '+(f==='semresp'?'#eab308':'var(--line)')+';background:'+(f==='semresp'?'rgba(234,179,8,.12)':'transparent')+';border-radius:8px;padding:4px;font-size:11.5px;color:#eab308;cursor:pointer">🟡 '+sr+' sem responsável esperando resposta'+(f==='semresp'?' · ver todas':'')+'</button>';
+  if(f) h += '<div style="font-size:11px;color:var(--muted);margin:-4px 0 6px">Mostrando só: <b>'+({aguardando:'aguardando você',respondidos:'respondidos hoje',esperando:'esperando cliente',semresp:'sem responsável esperando'})[f]+'</b> · <a href="#" onclick="pnlFiltrar(\'\');return false;" style="color:var(--accent2)">limpar</a></div>';
+  return h;
+}
+function pnlFiltrar(k){
+  state.filtroPainel = (state.filtroPainel === k) ? '' : (k || '');
+  if(state.filtroPainel && typeof abaChatAtual === 'function' && abaChatAtual() !== 'ativas'){ try { setChatAba('ativas'); return; } catch(e){} }
+  renderListaConversas();
+}
+function pnlPassa(c){
+  var f = state.filtroPainel; if(!f || !PNL.d) return true;
+  var k = String(c.id);
+  if(f === 'aguardando') return !!PNL.d._ag[k];
+  if(f === 'respondidos') return !!PNL.d._rp[k];
+  if(f === 'esperando') return !!PNL.d._es[k];
+  if(f === 'semresp') return !!PNL.d._sr[k];
+  return true;
+}
+function pnlEsperaHtml(c){
+  if(!PNL.d || !PNL.d.espera) return '';
+  var t = PNL.d.espera[String(c.id)]; if(!t) return '';
+  var ms = Date.parse(t); if(!ms) return '';
+  var mu = slaMinutosUteis(ms, Date.now()), real = (Date.now() - ms) / 60000;
+  var cor = mu >= 240 ? '#ef4444' : (mu >= 60 ? '#f59e0b' : 'var(--muted)');
+  var txt = real < 60 ? Math.max(1, Math.round(real)) + ' min' : (real < 2880 ? Math.floor(real / 60) + 'h' : Math.floor(real / 1440) + 'd');
+  var tit = 'Cliente esperando resposta há ' + txt + ' (' + Math.round(mu) + ' min no horário comercial)';
+  if(c.assigned_user_id && PNL.d.cfg && PNL.d.cfg.ativo){ var falta = (PNL.d.cfg.liberar || 300) - mu; if(falta > 0) tit += ' · sai do assumido em ' + Math.ceil(falta / 60) + 'h úteis'; }
+  return '<span class="pnl-espera" data-conv="'+c.id+'" title="'+esc(tit)+'" style="font-size:10.5px;font-weight:700;color:'+cor+';white-space:nowrap">⏱ '+txt+'</span>';
+}
+function pnlAtualizarEsperas(){
+  document.querySelectorAll('.pnl-espera-slot[data-conv]').forEach(function(el){
+    var c = state.conversasById ? state.conversasById[String(el.dataset.conv)] : null; if(c) el.innerHTML = pnlEsperaHtml(c);
+  });
+}
+function pnlAtualizarTela(){
+  try { var fx = document.querySelector('.chat-list-head .pnl-faixa-slot'); if(fx) fx.innerHTML = pnlFaixaHtml(); } catch(e){}
+  try { pnlAtualizarEsperas(); } catch(e){}
+  try { atualizarBadgeNaoLidas(); } catch(e){}
+  if(state.filtroPainel){ try { renderListaConversas(); } catch(e){} }
+}
+// ===== v175: avisos em tempo real (sino + faixa no topo) =====
+function slaNotifAoChegar(n){
+  if(!n || !state.usuario || String(n.destino_user) !== String(state.usuario.id)) return;
+  state.notificacoes = state.notificacoes || [];
+  if(state.notificacoes.some(function(x){ return String(x.id) === String(n.id); })) return;
+  state.notificacoes.unshift(n);
+  atualizarSinoNotif();
+  if(String(n.tipo||'').indexOf('sla') === 0) slaFaixaMostrar(n);
+  pnlAgendar();
+}
+function slaFaixaMostrar(n){
+  var forte = n.tipo === 'sla_4h' || n.tipo === 'sla_liberado' || n.tipo === 'sla_liberado_gestor';
+  var el = document.getElementById('slaFaixa');
+  if(!el){ el = document.createElement('div'); el.id = 'slaFaixa'; document.body.appendChild(el); }
+  el.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:99999;max-width:92vw;width:520px;border-radius:12px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.45);display:flex;gap:10px;align-items:center;font-size:13px;'
+    + (forte ? 'background:#7f1d1d;border:1px solid #ef4444;color:#fff;' : 'background:#713f12;border:1px solid #f59e0b;color:#fff;');
+  el.innerHTML = '<div style="font-size:20px">'+(forte?'🚨':'⚠️')+'</div><div style="flex:1;min-width:0"><b>'+esc(n.titulo||'Aviso')+'</b><div style="opacity:.9">'+esc((n.contato_nome?n.contato_nome+' — ':'')+(n.motivo||''))+'</div></div>'
+    + (n.contato_id ? '<button class="btn sm" onclick="document.getElementById(\'slaFaixa\').remove();marcarNotifLidaSilenciosa(\''+esc(String(n.id))+'\');abrirConversaDaNotif('+Number(n.contato_id)+')">Abrir</button>' : '')
+    + '<button class="btn sm ghost" style="color:#fff" onclick="document.getElementById(\'slaFaixa\').remove()">✕</button>';
+  clearTimeout(window._slaFaixaT); window._slaFaixaT = setTimeout(function(){ var x = document.getElementById('slaFaixa'); if(x) x.remove(); }, forte ? 60000 : 30000);
+}
+async function marcarNotifLidaSilenciosa(id){
+  var x = (state.notificacoes||[]).filter(function(n){ return String(n.id) === String(id); })[0];
+  if(!x || x.lida) return; x.lida = true;
+  try { await _update('crm_notificacoes', x.id, {lida:true}); } catch(e){}
+  atualizarSinoNotif();
+}
+
 function atualizarBadgeNaoLidas(){
   var total = 0;
   for(var i=0;i<state.conversas.length;i++){ total += (state.conversas[i].nao_lidas||0); }
   var b = document.getElementById('badgeNaoLidas');
   if(!b) return;
+  if(!privVeTudo() && PNL.d){ total = pnlNum('aguardando'); b.title = total + ' cliente(s) aguardando sua resposta'; } // v175
+  pnlAgendar(); // v175: mensagem nova -> recalcula o painel
   if(total>0){ b.textContent = total>99?'99+':total; b.style.display='inline-block'; }
   else b.style.display='none';
 }
@@ -4688,16 +4818,16 @@ function viewPipelinePage(){
 }
 // ===== v174: Pipeline — chegada, filtros (chip, cidade, situação) e ordem, lembrados por usuário =====
 var PIPF = null;
-function _pipFKey(){ return 'pipF_v174_' + (state.usuario && state.usuario.id ? state.usuario.id : 'x'); }
+function _pipFKey(){ return 'pipF_v176_' + (state.usuario && state.usuario.id ? state.usuario.id : 'x'); } // v176: nova ordem padrão
 function pipFiltrosCarregar(){
   if(PIPF) return PIPF;
-  PIPF = { chip:'', cidade:'', sit:'', ordem:'recentes' };
+  PIPF = { chip:'', cidade:'', sit:'', ordem:'cliente' };
   try { var j = JSON.parse(localStorage.getItem(_pipFKey()) || 'null'); if(j && typeof j === 'object'){ ['chip','cidade','sit','ordem'].forEach(function(k){ if(typeof j[k] === 'string') PIPF[k] = j[k]; }); if(typeof j.loja === 'string' && j.loja) state.filtroPipeline = j.loja; } } catch(e){}
-  if(!PIPF.ordem) PIPF.ordem = 'recentes';
+  if(!PIPF.ordem) PIPF.ordem = 'cliente';
   return PIPF;
 }
 function pipFiltrosSalvar(){ try { localStorage.setItem(_pipFKey(), JSON.stringify({ chip:PIPF.chip, cidade:PIPF.cidade, sit:PIPF.sit, ordem:PIPF.ordem, loja: state.filtroPipeline || 'Todos' })); } catch(e){} }
-function pipSetF(k, v){ pipFiltrosCarregar(); PIPF[k] = v || ''; if(k === 'ordem' && !v) PIPF.ordem = 'recentes'; pipFiltrosSalvar(); PIP.limite = {}; render(); }
+function pipSetF(k, v){ pipFiltrosCarregar(); PIPF[k] = v || ''; if(k === 'ordem' && !v) PIPF.ordem = 'cliente'; pipFiltrosSalvar(); PIP.limite = {}; render(); }
 function pipFiltrosExtrasHtml(){
   var F = pipFiltrosCarregar(), st = 'padding:7px 12px;border-radius:9px';
   var o = function(v, t, cur){ return '<option value="'+esc(v)+'"'+(String(cur)===String(v)?' selected':'')+'>'+esc(t)+'</option>'; };
@@ -4708,7 +4838,7 @@ function pipFiltrosExtrasHtml(){
   h += '</select><select class="mini" style="'+st+'" title="Situação da conversa" onchange="pipSetF(\'sit\', this.value)">'+o('', 'Todas as situações', F.sit)
      + o('aguardando', '💬 Aguardando nossa resposta', F.sit) + o('esperando', '⏳ Esperando o cliente', F.sit) + o('respondeu', '↩️ Cliente respondeu', F.sit) + o('semconversa', 'Sem conversa', F.sit) + '</select>';
   h += '<select class="mini" style="'+st+'" title="Ordenar" onchange="pipSetF(\'ordem\', this.value)">'
-     + o('recentes', '↓ Chegada mais recente', F.ordem) + o('antigos', '↑ Chegada mais antiga', F.ordem) + o('ultima', 'Última mensagem', F.ordem) + o('aguardando', 'Esperando resposta há mais tempo', F.ordem) + '</select>';
+     + o('cliente', '↓ Cliente escreveu por último', F.ordem) + o('recentes', '↓ Chegada mais recente', F.ordem) + o('antigos', '↑ Chegada mais antiga', F.ordem) + o('ultima', 'Última mensagem (qualquer lado)', F.ordem) + o('aguardando', 'Esperando resposta há mais tempo', F.ordem) + '</select>';
   return h;
 }
 function pipChegadaMs(c){
@@ -4740,12 +4870,15 @@ function pipComparador(){
   var F = pipFiltrosCarregar();
   var ult = function(c){ var s = pipStatusDe(c.id); return (s && s.ultima) || Date.parse(c.ultimo_contato || c.criado_em || 0) || 0; };
   if(F.ordem === 'antigos') return function(a, b){ return pipChegadaMs(a) - pipChegadaMs(b); };
+  if(F.ordem === 'recentes') return function(a, b){ return pipChegadaMs(b) - pipChegadaMs(a); };
   if(F.ordem === 'ultima') return function(a, b){ return ult(b) - ult(a); };
   if(F.ordem === 'aguardando') return function(a, b){
     var pa = (pipStatusDe(a.id) || {}).pend || Infinity, pb = (pipStatusDe(b.id) || {}).pend || Infinity;
     return (pa - pb) || (pipChegadaMs(b) - pipChegadaMs(a));
   };
-  return function(a, b){ return pipChegadaMs(b) - pipChegadaMs(a); };
+  // v176 padrão: quem escreveu por último (mensagem do cliente) fica no topo; sem mensagem do cliente, vale a chegada
+  var cli = function(c){ var a = PIP.st && PIP.st[String(c.id)]; var t = a && a[4] ? Date.parse(a[4]) : 0; return Math.max(t || 0, pipChegadaMs(c)); };
+  return function(a, b){ return cli(b) - cli(a); };
 }
 function ligarFiltroPipeline(){
   var el = document.getElementById('fpip');
@@ -4813,7 +4946,7 @@ function minutosUteis(t0, t1){
 PIP.st = null; PIP.stEm = 0; PIP.stCarregando = false;
 async function pipCarregarStatus(forcar){
   if(PIP.stCarregando || !sb) return;
-  if(!forcar && PIP.st && (Date.now() - PIP.stEm) < 180000) return;
+  if(!forcar && PIP.st && (Date.now() - PIP.stEm) < 50000) return; // v176: 1 min (antes 3 min)
   PIP.stCarregando = true;
   var primeira = !PIP.st;
   try {
@@ -4821,7 +4954,7 @@ async function pipCarregarStatus(forcar){
     if(r && !r.error){
       var d = r.data; if(typeof d === 'string'){ try { d = JSON.parse(d); } catch(_){ d = {}; } }
       PIP.st = d || {}; PIP.stEm = Date.now();
-      if(state.tab === 'pipeline'){ if(primeira) renderAdiado(); else pipAtualizarRelogios(); }
+      if(state.tab === 'pipeline'){ if(primeira) renderAdiado(); else { pipAtualizarRelogios(); pipReordenarAoVivo(); } } // v176
     } else if(r && r.error){ console.warn('pipeline status:', r.error.message); }
   } catch(e){ console.warn('pipeline status:', e && e.message); }
   finally { PIP.stCarregando = false; }
@@ -4834,21 +4967,50 @@ function pipStatusMensagem(m){
   if(!PIP.st || !m || !m.conversa_id) return;
   if(m.tipo === 'sistema' || m.origem === 'sistema') return;
   var cv = state.conversasById ? state.conversasById[String(m.conversa_id)] : null;
-  if(!cv || !cv.contato_id) return;
-  var k = String(cv.contato_id), a = PIP.st[k];
+  var k = cv && cv.contato_id ? String(cv.contato_id) : null;
+  if(!k){ // v176: conversa fora da lista desta aba -> procura o contato pelo status do Pipeline
+    for(var _ck in PIP.st){ if(PIP.st[_ck] && String(PIP.st[_ck][0]) === String(m.conversa_id)){ k = _ck; break; } }
+    if(!k) return;
+  }
+  var a = PIP.st[k];
   var ts = m.timestamp_msg || m.criado_em || new Date().toISOString();
-  if(!a || String(a[0]) !== String(m.conversa_id)) a = PIP.st[k] = [m.conversa_id, null, null, null];
+  if(!a || String(a[0]) !== String(m.conversa_id)) a = PIP.st[k] = [m.conversa_id, null, null, null, null, null];
   if(m.de_mim){
-    if(!m.origem || m.origem === 'humano'){ a[1] = null; a[3] = ts; }
-  } else if(!a[1]) a[1] = ts;
+    a[1] = null; // v176: qualquer mensagem enviada (pessoa, automação ou IA) responde o cliente
+    if(!m.origem || m.origem === 'humano'){ a[3] = ts; if(!a[5]) a[5] = ts; }
+  } else { if(!a[1]) a[1] = ts; a[4] = ts; PIP._subir = k; } // v176: cliente escreveu -> o cartão sobe
   a[2] = ts;
   pipAgendarAtualizacao();
 }
 function pipAgendarAtualizacao(){
   if(state.tab !== 'pipeline') return;
   clearTimeout(window._pipAtT);
-  window._pipAtT = setTimeout(function(){ try { pipAtualizarRelogios(); } catch(e){} }, 400);
+  window._pipAtT = setTimeout(function(){
+    try { pipAtualizarRelogios(); } catch(e){}
+    try { // v176: se o cartão de quem escreveu não está na tela (ex.: atrás do "Ver mais"), redesenha
+      var k = PIP._subir; PIP._subir = null;
+      var _c = k ? contatoDe(Number(k)) : null;
+      var _col = _c ? document.querySelector('.board .col-body[data-etapa="'+_c.etapa_id+'"]') : null;
+      if(k && !document.querySelector('.board .card[data-id="'+k+'"]') && (!_col || _col.querySelector('.pip-mais'))) renderAdiado(); else pipReordenarAoVivo();
+    } catch(e){}
+  }, 400);
 }
+// v176: reordena os cartões de cada coluna NA TELA (sem redesenhar: não perde a rolagem)
+function pipReordenarAoVivo(){
+  if(state.tab !== 'pipeline' || document.querySelector('.card.dragging')) return;
+  var cmp = pipComparador();
+  document.querySelectorAll('.board .col-body[data-etapa]').forEach(function(col){
+    var cards = Array.prototype.slice.call(col.querySelectorAll(':scope > .card[data-id]'));
+    if(cards.length < 2) return;
+    var itens = cards.map(function(el){ return { el: el, c: contatoDe(Number(el.dataset.id)) }; }).filter(function(x){ return x.c; });
+    var ord = itens.slice().sort(function(x, y){ return cmp(x.c, y.c); });
+    var mudou = ord.some(function(x, i){ return x.el !== itens[i].el; });
+    if(!mudou) return;
+    var ref = col.querySelector(':scope > .pip-mais');
+    ord.forEach(function(x){ col.insertBefore(x.el, ref); });
+  });
+}
+document.addEventListener('visibilitychange', function(){ try { if(!document.hidden && state.tab === 'pipeline') pipCarregarStatus(true); } catch(e){} });
 // --- quando o relógio do prazo começou para este cartão (null = não está correndo)
 function inicioRelogio(c, e){
   var modo = (e && e.prazo_modo) || 'coluna';
@@ -5064,6 +5226,7 @@ function filtrarConversas(){
   var etapaFiltro = state.filtroEtapaChat || null;
   var negFiltro = state.filtroNegocioChat || null;
   return state.conversas.filter(function(c){
+    if(state.filtroPainel && !pnlPassa(c)) return false; // v175
     // .76 / v103: a aba (Ativas/Fechadas/Arquivadas) e o filtro de ETAPA do funil são eixos
     // diferentes e mutuamente exclusivos — setChatAba() já zera a etapa. Quando uma etapa está
     // selecionada, mostramos TODAS as conversas dela (ativas, fechadas e arquivadas), para a
@@ -5128,6 +5291,8 @@ function filtrarChatPorNegocio(val){
 // Cabeçalho da lista de conversas (busca + abas + filtro de loja + faixa de etapas)
 function chatHeadHtml(mostrarFechadas, etapaFiltro, totalFechadas){
   var h = '<div class="chat-list-head">';
+  h += '<div class="pnl-faixa-slot">'+pnlFaixaHtml()+'</div>'; // v175
+  if(!PNL.d) setTimeout(pnlCarregar, 50);
   h += '<div class="busca-linha"><input id="buscaConv" placeholder="Buscar conversa..." value="'+esc(state.busca)+'">';
   h += '<button class="btn-nova-conv" onclick="abrirNovaConversa()" title="Nova conversa (número novo)">+</button></div>'; // v150
   // .76: abas por categoria. 3 abas quando a coluna `encerrada` existe; senão, 2 (legado).
@@ -5195,7 +5360,7 @@ function viewConversas(){
     h += avatarHtml(nome, c);
     h += '<div class="chat-item-body"><div class="chat-item-top">';
     h += '<span class="chat-item-name">'+esc(nome)+'</span>';
-    h += '<span class="chat-item-time">'+formatHora(c.ultima_hora)+'</span>';
+    h += '<span class="chat-item-time"><span class="pnl-espera-slot" data-conv="'+c.id+'">'+pnlEsperaHtml(c)+'</span> '+formatHora(c.ultima_hora)+'</span>'; // v175
     h += '</div><div class="chat-item-top">';
     h += '<span class="chat-item-preview">'+esc(c.ultima_mensagem||'')+'</span>';
     if((c.followups_count||0)>0) h += '<span class="fu-badge-lista" title="'+c.followups_count+' follow-ups">'+iconMini('send')+(c.followups_count)+'</span>';
@@ -5281,7 +5446,7 @@ function renderConversaItem(c){
   h += avatarHtml(nome, c);
   h += '<div class="chat-item-body"><div class="chat-item-top">';
   h += '<span class="chat-item-name">'+esc(nome)+'</span>';
-  h += '<span class="chat-item-time">'+formatHora(c.ultima_hora)+'</span>';
+  h += '<span class="chat-item-time"><span class="pnl-espera-slot" data-conv="'+c.id+'">'+pnlEsperaHtml(c)+'</span> '+formatHora(c.ultima_hora)+'</span>'; // v175
   h += '</div><div class="chat-item-top">';
   h += '<span class="chat-item-preview">'+esc(c.ultima_mensagem||'')+'</span>';
   if((c.followups_count||0)>0) h += '<span class="fu-badge-lista" title="'+c.followups_count+' follow-ups">'+iconMini('send')+(c.followups_count)+'</span>';
@@ -5304,6 +5469,7 @@ function agendarBuscaConversas(){
 // 1D.2: uma conversa deve aparecer com os filtros atuais? (mesma lógica de filtrarConversas, por conversa)
 function conversaVisivelAtual(c){
   if(!c) return false;
+  if(state.filtroPainel && !pnlPassa(c)) return false; // v175
   var buscaC = (state.busca||'').toLowerCase();
   var aba = abaChatAtual(); // .76
   var etapaFiltro = state.filtroEtapaChat || null;
@@ -9114,7 +9280,7 @@ function toggleNotificacoes(){
 // CENTRAL DE NOTIFICAÇÕES (Fase A) — admin; persistida em crm_notificacoes.
 // Independente de funil. Deduplicação por chave; isolamento por usuário via RLS.
 // ============================================================
-function notifLabel(tipo){ return tipo==='encaminhar' ? 'Encaminhar para vendedor' : (tipo==='ia_sem_saida' ? 'IA não conseguiu continuar' : (tipo==='sem_fluxo' ? 'Sem fluxo compatível' : 'Notificação')); }
+function notifLabel(tipo){ var _sla = {sla_1h:'⏱ Cliente esperando há 1h', sla_4h:'⚠️ Última chance (4h sem resposta)', sla_liberado:'🚨 Você perdeu este contato', sla_liberado_gestor:'🚨 Contato liberado por demora'}; if(_sla[tipo]) return _sla[tipo]; return tipo==='encaminhar' ? 'Encaminhar para vendedor' : (tipo==='ia_sem_saida' ? 'IA não conseguiu continuar' : (tipo==='sem_fluxo' ? 'Sem fluxo compatível' : 'Notificação')); }
 function notifNaoLidas(){ return (state.notificacoes||[]).filter(function(x){ return !x.lida; }).length; }
 async function criarNotificacao(tipo, dados){
   dados = dados || {};
@@ -9144,13 +9310,12 @@ function atualizarSinoNotif(){
   } catch(e){}
 }
 function sinoNotifHtml(){
-  if(!souAdmin()) return '';
+  if(!state.usuario) return ''; // v175: sino para todos (cada um vê os seus avisos)
   var n = notifNaoLidas();
   return '<button class="icb" id="btnNotifCentral" onclick="abrirPainelNotif()" title="Notificações" style="position:relative">'+icon('bell',16)+
     '<span data-notif-badge style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;line-height:16px;padding:0 4px;border-radius:9px;background:var(--gold);color:#111;font-size:10px;font-weight:700;text-align:center;'+(n>0?'':'display:none;')+'">'+(n>99?'99+':n)+'</span></button>';
 }
-function abrirPainelNotif(){
-  if(!souAdmin()){ toast('Apenas administradores'); return; }
+function abrirPainelNotif(){ // v175: todos
   var lista = (state.notificacoes||[]);
   var h = '<div style="max-width:560px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><h2 style="margin:0">Notificações</h2><span style="color:var(--muted);font-size:12px">'+notifNaoLidas()+' não lida(s)</span><div style="flex:1"></div>';
   if(lista.length) h += '<button class="btn sm ghost" onclick="marcarTodasNotifLidas()">Marcar todas como lidas</button>';
@@ -9159,7 +9324,7 @@ function abrirPainelNotif(){
   else {
     h += '<div style="max-height:60vh;overflow:auto;display:flex;flex-direction:column;gap:8px">';
     lista.forEach(function(x){
-      var cor = x.tipo==='encaminhar'?'var(--accent2)':(x.tipo==='sem_fluxo'?'var(--gold)':'#e06b6b');
+      var cor = x.tipo==='sla_1h'?'#f59e0b':(x.tipo==='encaminhar'?'var(--accent2)':(x.tipo==='sem_fluxo'?'var(--gold)':'#e06b6b'));
       h += '<div style="border:1px solid var(--line);border-left:3px solid '+cor+';border-radius:8px;padding:8px 10px;'+(x.lida?'opacity:.6':'')+'">';
       h += '<div style="display:flex;align-items:center;gap:6px"><b style="font-size:12.5px">'+esc(notifLabel(x.tipo))+'</b>'+(x.lida?'':' <span style="font-size:9px;color:var(--gold)">● novo</span>')+'<div style="flex:1"></div><span style="font-size:10px;color:var(--muted)">'+esc(iaLabHora(x.criado_em? Date.parse(x.criado_em): Date.now()))+'</span></div>';
       var linha = [x.contato_nome, x.contato_telefone].filter(Boolean).join(' · ');
@@ -9168,7 +9333,8 @@ function abrirPainelNotif(){
       if(x.funil) h += '<div style="font-size:11px;color:var(--muted)">Funil: '+esc(x.funil)+'</div>';
       if(x.motivo) h += '<div style="font-size:11px;color:var(--muted)">'+esc(x.motivo)+'</div>';
       h += '<div style="display:flex;gap:6px;margin-top:6px">';
-      if(x.contato_id) h += '<button class="btn sm" onclick="abrirConversaDaNotif('+Number(x.contato_id)+')">Abrir conversa</button>';
+      if(x.criado_em) h += '<div style="font-size:10.5px;color:var(--muted);margin-top:2px">'+esc(new Date(x.criado_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}))+'</div>'; // v175
+      if(x.contato_id) h += '<button class="btn sm" onclick="marcarNotifLidaSilenciosa(\''+esc(String(x.id))+'\');abrirConversaDaNotif('+Number(x.contato_id)+')">Abrir conversa</button>';
       if(!x.lida) h += '<button class="btn sm ghost" onclick="marcarNotifLida('+(x.id!=null?("'"+String(x.id)+"'"):('\''+esc(x.chave)+'\''))+')">Marcar como lida</button>';
       h += '</div></div>';
     });
