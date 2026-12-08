@@ -1575,9 +1575,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v179';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-08T22:30:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v179-20261208-233000';      // identificador único e crescente do build
+var APP_VERSION  = 'v180';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-08T22:20:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v180-20261208-222000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -3666,8 +3666,8 @@ function relCorpoHtml(d){ // v179: 4 seções — Atendimento, Funil, Resultado,
   }
   // ranking
   var rk = d.ranking || [];
-  h += '<div class="rel-box" style="margin-bottom:14px"><h3>Ranking de vendedores</h3><div class="rel-wrap"><table class="rel-tab"><tr><th>Vendedor</th><th>Leads</th><th>Atendidos</th><th>Sem resp.</th><th>Saudação</th><th>1ª resp. (média)</th><th>1ª resp. (mediana)</th><th>% na meta</th><th>Resp. conversa</th><th>Qualif.</th><th title="Contatos que receberam catálogo deste vendedor no período">Catálogo</th><th>Proposta</th><th>Agend.</th><th>Vendas</th><th>Conversão</th>'+(d.mostrar_valores?'<th>Faturamento</th>':'')+'<th>Perdidos 5h</th><th>3+ follow-ups</th><th>Motivos</th><th>Carteira</th><th>Esperando</th></tr>';
-  if(!rk.length) h += '<tr><td colspan="21" style="color:var(--muted)">Sem dados no período.</td></tr>';
+  h += '<div class="rel-box" style="margin-bottom:14px"><h3>Ranking de vendedores</h3><div class="rel-wrap"><table class="rel-tab"><tr><th>Vendedor</th><th>Leads</th><th>Atendidos</th><th>Sem resp.</th><th>Saudação</th><th>1ª resp. (média)</th><th>1ª resp. (mediana)</th><th>% na meta</th><th>Resp. conversa</th><th>Qualif.</th><th title="Contatos que receberam catálogo deste vendedor no período">Catálogo</th><th>Proposta</th><th>Agend.</th><th>Vendas</th><th>Conversão</th>'+(d.mostrar_valores?'<th>Faturamento</th>':'')+'<th>Perdidos 5h</th><th title="Perdidos (5h) ÷ leads assumidos pelo vendedor">% de perda</th><th title="Avisos de cliente esperando há 1h e há 4h">Avisos 1h / 4h</th><th>3+ follow-ups</th><th>Motivos</th><th>Carteira</th><th>Esperando</th></tr>';
+  if(!rk.length) h += '<tr><td colspan="23" style="color:var(--muted)">Sem dados no período.</td></tr>';
   rk.forEach(function(r){
     var cv = relPct(r.vendas, r.leads);
     h += '<tr'+(r.uid?' class="clk" onclick="relSet(\'vend\',\''+esc(r.uid)+'\')" title="Ver só este vendedor"':'')+'>';
@@ -3676,7 +3676,10 @@ function relCorpoHtml(d){ // v179: 4 seções — Atendimento, Funil, Resultado,
     h += '<td class="'+(r.pct_meta==null?'':(r.pct_meta>=80?'rel-ok':(r.pct_meta>=60?'rel-alerta':'rel-ruim')))+'">'+(r.pct_meta!=null?r.pct_meta+'%':'—')+'</td><td>'+relMin(r.media_resp)+'</td>';
     h += '<td>'+relNum(r.qualificados)+'</td><td>'+relNum(r.catalogo)+'</td><td>'+relNum(r.propostas)+'</td><td>'+relNum(r.agendamentos)+'</td>';
     h += '<td><b>'+relNum(r.vendas)+'</b></td><td class="'+(r.leads?(cv>=metaC?'rel-ok':'rel-ruim'):'')+'">'+(r.leads?cv+'%':'—')+'</td>'+(d.mostrar_valores?'<td>'+(r.valor?relMoeda(r.valor):'—')+'</td>':'');
-    h += '<td'+(r.perdidos?' class="rel-ruim"':'')+'>'+relNum(r.perdidos)+'</td><td>'+relNum(r.fu3)+'</td><td>'+relNum(r.perdas_motivo)+'</td>';
+    var _tx = relPct(r.perdidos, Math.max(r.leads||0, r.perdidos||0));
+    h += '<td'+(r.perdidos?' class="rel-ruim"':'')+'>'+relNum(r.perdidos)+'</td>';
+    h += '<td class="'+(r.perdidos?(_tx>=20?'rel-ruim':(_tx>=10?'rel-alerta':'')):'')+'">'+(r.perdidos?_tx+'%':'—')+'</td>';
+    h += '<td'+((r.avisos_4h||0)?' class="rel-alerta"':'')+'>'+relNum(r.avisos_1h)+' / '+relNum(r.avisos_4h)+'</td><td>'+relNum(r.fu3)+'</td><td>'+relNum(r.perdas_motivo)+'</td>';
     h += '<td>'+(r.carteira!=null?relNum(r.carteira):'—')+'</td><td'+(r.esperando?' class="rel-alerta"':'')+'>'+(r.esperando!=null?relNum(r.esperando):'—')+'</td></tr>';
   });
   h += '</table></div><div style="font-size:11.5px;color:var(--muted);margin-top:6px">Clique num vendedor para ver só os números dele.</div></div>';
@@ -3749,8 +3752,8 @@ function relExportar(){
   var f = d.funil || {};
   L.push(''); L.push(['Leads','Atendidos','Sem resposta nossa','Responderam saudação','1ª resposta média (min)','1ª resposta mediana (min)','% na meta','Resposta média na conversa (min)','Qualificados','Receberam catálogo','Proposta enviada','Agendaram','Vendas','Conversão %','Perdidos 5h','3+ follow-ups','Perdas com motivo'].join(';'));
   L.push([c.leads,c.atendidos,c.nao_atendidos,c.saudacao,c.media_1a,c.med_1a,c.pct_meta,c.media_resp,f.qualificados,f.catalogo,f.propostas,f.agendaram,c.vendas,relPct(c.vendas,c.leads),c.perdidos,c.fu3,c.perdas].map(q).join(';'));
-  L.push(''); L.push(['Vendedor','Leads','Atendidos','Sem resposta','Saudação','1ª resp. média (min)','1ª resp. mediana (min)','% na meta','Resp. conversa (min)','Qualificados','Catálogo','Proposta','Agendamentos','Vendas','Perdidos 5h','3+ follow-ups','Perdas com motivo','Avisos 1h','Avisos 4h','Carteira','Esperando agora'].join(';'));
-  (d.ranking||[]).forEach(function(r){ L.push([r.nome,r.leads,r.atendidos,r.nao_atendidos,r.saudacao,r.media_1a,r.med_1a,r.pct_meta,r.media_resp,r.qualificados,r.catalogo,r.propostas,r.agendamentos,r.vendas,r.perdidos,r.fu3,r.perdas_motivo,r.avisos_1h,r.avisos_4h,r.carteira,r.esperando].map(q).join(';')); });
+  L.push(''); L.push(['Vendedor','Leads','Atendidos','Sem resposta','Saudação','1ª resp. média (min)','1ª resp. mediana (min)','% na meta','Resp. conversa (min)','Qualificados','Catálogo','Proposta','Agendamentos','Vendas','Perdidos 5h','% de perda','3+ follow-ups','Perdas com motivo','Avisos 1h','Avisos 4h','Carteira','Esperando agora'].join(';'));
+  (d.ranking||[]).forEach(function(r){ L.push([r.nome,r.leads,r.atendidos,r.nao_atendidos,r.saudacao,r.media_1a,r.med_1a,r.pct_meta,r.media_resp,r.qualificados,r.catalogo,r.propostas,r.agendamentos,r.vendas,r.perdidos,relPct(r.perdidos, Math.max(r.leads||0, r.perdidos||0)),r.fu3,r.perdas_motivo,r.avisos_1h,r.avisos_4h,r.carteira,r.esperando].map(q).join(';')); });
   L.push(''); L.push(['Motivo de perda','Quantidade'].join(';'));
   (d.motivos||[]).forEach(function(m){ L.push([m.motivo, m.n].map(q).join(';')); });
   L.push(''); L.push(['Perdido em','Contato','Telefone','Vendedor','Esperou (min úteis)','Quem pegou depois'].join(';'));
