@@ -168,6 +168,46 @@ img{max-width:100%;display:block}
 
 .main{margin-left:var(--sidebar-w);flex:1;min-width:0;padding:30px 40px 48px;position:relative;z-index:2}
 
+/* ============ v178: FOLLOW-UP ============ */
+.fu-nav-badge{margin-left:auto;background:#f59e0b;color:#1a1300;border-radius:10px;font-size:11px;font-weight:700;padding:1px 7px}
+.fu-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.fu-tab{border:1px solid var(--line);background:transparent;color:inherit;border-radius:10px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.fu-tab.on{background:var(--grad-accent-soft,rgba(163,230,53,.15));border-color:rgba(163,230,53,.5);font-weight:600}
+.fu-tab small{opacity:.7;margin-left:4px}
+.fu-barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.fu-barra select,.fu-barra input{padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13px}
+.fu-sec{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.fu-sec::after{content:'';flex:1;height:1px;background:var(--line)}
+.fu-lista{display:grid;gap:8px}
+.fu-item{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--grad-panel);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center}
+.fu-item .nm{font-weight:600;font-size:14px} .fu-item .sub{font-size:12.5px;color:var(--muted);margin-top:2px}
+.fu-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fu-pill{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:2px 8px;white-space:nowrap}
+.fu-pill.et{border-color:var(--c,var(--line))} .fu-pill.lim{background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.5);color:#fca5a5}
+.fu-pill.tent{background:rgba(59,130,246,.12);border-color:rgba(59,130,246,.4)} .fu-pill.cli{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.5)}
+.fu-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.fu-acoes .btn{font-size:12.5px;padding:6px 10px}
+.fu-resumo{width:100%;border-collapse:collapse;font-size:12.5px;margin-bottom:6px} .fu-resumo th{text-align:left;color:var(--muted);font-weight:500;padding:5px 6px;border-bottom:1px solid var(--line)} .fu-resumo td{padding:6px;border-bottom:1px solid var(--line)}
+@media (max-width:700px){ .fu-item{grid-template-columns:1fr} .fu-acoes{justify-content:flex-start} }
+
+/* ============ v177: RELATÓRIOS ============ */
+.rel-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.rel-filtros select,.rel-filtros input{padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:var(--bg2,transparent);color:inherit;font:inherit;font-size:13px}
+.rel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.rel-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--grad-panel)}
+.rel-card .l{font-size:12.5px;color:var(--muted)} .rel-card .n{font-size:26px;font-weight:700;margin-top:4px;line-height:1.1} .rel-card .s{font-size:12px;margin-top:4px;color:var(--muted)}
+.rel-ok{color:#22c55e} .rel-ruim{color:#ef4444} .rel-alerta{color:#f59e0b}
+.rel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px}
+.rel-box{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--grad-panel);min-width:0}
+.rel-box h3{font-size:14px;margin:0 0 10px;font-weight:600}
+.rel-bar{display:flex;align-items:center;gap:8px;font-size:12.5px;margin:6px 0}
+.rel-bar .t{width:110px;flex-shrink:0;color:var(--muted)} .rel-bar .b{flex:1;height:16px;border-radius:5px;background:rgba(127,127,127,.12);overflow:hidden}
+.rel-bar .b i{display:block;height:100%;border-radius:5px} .rel-bar .v{width:70px;text-align:right;flex-shrink:0}
+.rel-tab{width:100%;border-collapse:collapse;font-size:12.5px} .rel-tab th{text-align:left;color:var(--muted);font-weight:500;padding:6px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.rel-tab td{padding:7px 6px;border-bottom:1px solid var(--line);white-space:nowrap} .rel-tab tr.clk{cursor:pointer} .rel-tab tr.clk:hover td{background:rgba(127,127,127,.08)}
+.rel-wrap{overflow-x:auto}
+.rel-leg{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-top:6px} .rel-leg span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--c);vertical-align:-1px}
+
 /* ============ DASHBOARD ============ */
 .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-bottom:22px}
 .kpi{
@@ -1466,9 +1506,11 @@ tr.row-arquivado .arq-tag{background:var(--accent2,#b7791f);color:#fff}
     <nav class="nav" id="nav">
       <button class="nav-item active" data-tab="inicio"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1V9.5z"/></svg></span> Início</button>
       <button class="nav-item" data-tab="gestao" style="display:none"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 5-7"/><circle cx="7" cy="14" r="1"/><circle cx="18" cy="6" r="1"/></svg></span> Gestão</button>
+      <button class="nav-item" data-tab="relatorios" style="display:none"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span> Relatórios</button>
       <button class="nav-item" data-tab="conversas"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 1 1-3.2-6.4L21 4v6h-6"/><path d="M8 12h.01M12 12h.01M16 12h.01"/></svg></span> Chat <span class="badge" id="badgeNaoLidas" style="display:none">0</span></button>
       <button class="nav-item" data-tab="meu_desempenho"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-3 3 2 5-6"/></svg></span> Meu Desempenho</button>
       <button class="nav-item" data-tab="pipeline"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v18M18 3v18M6 8h4v6H6zM14 6h4v10h-4z"/></svg></span> Pipeline</button>
+      <button class="nav-item" data-tab="followup"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></span> Follow-up <span id="navFuBadge" class="fu-nav-badge" style="display:none"></span></button>
       <button class="nav-item" data-tab="negocios"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><path d="M2 13h20"/></svg></span> Negócios</button>
       <button class="nav-item" data-tab="ia_kb"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2z"/><path d="M9 21h6"/></svg></span> IA · Conhecimento</button>
       <button class="nav-item" data-tab="ia_fluxos"><span class="ni"><svg class="icn" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="12" r="2"/><path d="M7 6h6a4 4 0 0 1 4 4v0M7 18h6a4 4 0 0 0 4-4v0"/></svg></span> IA · Fluxos</button>
@@ -1533,9 +1575,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v176';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-03T14:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v176-20261203-140000';      // identificador único e crescente do build
+var APP_VERSION  = 'v179';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-08T22:30:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v179-20261208-233000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -2604,7 +2646,7 @@ async function carregarTudo(){
   // barreira — o primeiro render visível já é o da interface permitida ao papel atual.
   // OS-025: aba inicial por PAPEL — vendedor nunca abre em 'inicio'; gestor abre no seu dashboard 'gestao'.
   if(souGestor() && (state.tab==='inicio' || !state.tab)){ state.tab = 'gestao'; }
-  if(!ehComercial() && (state.tab==='inicio' || state.tab==='negocios' || state.tab==='conexoes' || state.tab==='gestao' || !state.tab)){ state.tab = 'conversas'; }
+  if(!ehComercial() && (state.tab==='inicio' || state.tab==='negocios' || state.tab==='conexoes' || state.tab==='gestao' || state.tab==='relatorios' || !state.tab)){ state.tab = 'conversas'; }
   if(souGestor() && (state.tab==='negocios' || state.tab==='conexoes' || state.tab==='ia_kb' || state.tab==='ia_fluxos' || state.tab==='ia_lab')){ state.tab = 'gestao'; }
   state.bootReady = true;
   try { ceCarregar().catch(function(e){ console.warn('v168 catálogo no boot:', e); }); } catch(e){} // v168: catálogo do chat e lojas×cidades prontos
@@ -3217,8 +3259,11 @@ function render(){
   // OS-025: guarda de papel — 'inicio' (dashboard admin) só admin; 'gestao' só admin/gestor.
   if(state.tab==='inicio' && !ehComercial()) state.tab = 'conversas'; // v151: gestor vê o Início como o admin
   if(state.tab==='gestao' && !ehComercial()) state.tab = 'conversas';
+  if(state.tab==='relatorios' && !ehComercial()) state.tab = 'conversas'; // v177
   if(state.tab==='inicio')     el.innerHTML = viewInicio();
   else if(state.tab==='gestao') el.innerHTML = viewGestorComercial();
+  else if(state.tab==='relatorios') { el.innerHTML = viewRelatorios(); relCarregar(); } // v177
+  else if(state.tab==='followup') { el.innerHTML = viewFollowup(); fuCarregar(); } // v178
   else if(state.tab==='meu_desempenho') el.innerHTML = viewMeuDesempenho();
   else if(state.tab==='conversas')  {
     el.innerHTML = viewConversas(); ligarChatEvents();
@@ -3260,7 +3305,459 @@ function trocarTab(t){
   var adminOnly = { negocios:1, conexoes:1, usuarios:1, ia_kb:1, ia_fluxos:1, ia_lab:1 }; // v151: 'inicio' liberado ao gestor
   if(adminOnly[t] && !souAdmin()){ t = souGestor() ? 'gestao' : 'conversas'; }
   if(t==='gestao' && !ehComercial()){ t = 'conversas'; }
+  if(t==='relatorios' && !ehComercial()){ t = 'conversas'; } // v177
   state.tab = t; render();
+}
+
+// ============================================================
+// v179: MOTIVO DE PERDA OBRIGATÓRIO (lista criada por admin/gestor; vendedor só escolhe)
+// Vale para: mover para SEM RESPOSTA / DESQUALIFICADO (Pipeline, chat, ficha), Sem interesse (Follow-up),
+// arquivar conversa e arquivar contato. Sem motivo, a ação não acontece.
+// ============================================================
+var PERDA = { motivos:null, em:0 };
+async function perdaMotivos(forcar){
+  if(!forcar && PERDA.motivos && (Date.now() - PERDA.em) < 300000) return PERDA.motivos;
+  var r = await sb.from('crm_perda_motivos').select('id,nome,ativo,ordem').order('ordem', {ascending:true}).order('nome', {ascending:true});
+  if(r.error) throw r.error;
+  PERDA.motivos = r.data || []; PERDA.em = Date.now(); return PERDA.motivos;
+}
+function perdaTipoDaEtapa(etapaId){
+  var e = etapaDe(etapaId); if(!e) return null;
+  var n = String(e.nome||'').trim().toLowerCase();
+  if(e.metrica === 'desqualificado' || n.indexOf('desqualific') >= 0) return 'desqualificado';
+  if(n === 'sem resposta') return 'sem_resposta';
+  if(n.indexOf('perdido') >= 0) return 'perdido';
+  return null;
+}
+// Abre a janela e devolve {id, nome, obs} ou null (cancelou)
+function perdaPedirMotivo(titulo, texto){
+  return new Promise(async function(resolve){
+    var lista = [];
+    try { lista = (await perdaMotivos()).filter(function(m){ return m.ativo; }); } catch(e){ toast('Não foi possível carregar os motivos'); resolve(null); return; }
+    if(!lista.length){ toast('Nenhum motivo cadastrado. Peça ao admin ou gestor para cadastrar em Relatórios › Configurar.'); resolve(null); return; }
+    window._perdaResolve = function(v){ window._perdaResolve = null; resolve(v); };
+    var h = '<h2>'+esc(titulo||'Motivo da perda')+'</h2>';
+    if(texto) h += '<p class="muted" style="font-size:13px;margin:-8px 0 12px">'+esc(texto)+'</p>';
+    h += '<label style="font-size:13px;color:var(--muted)">Motivo *</label><select id="perdaSel" style="width:100%;margin:4px 0 10px;padding:9px;border-radius:8px"><option value="">— Escolha o motivo —</option>';
+    lista.forEach(function(m){ h += '<option value="'+m.id+'">'+esc(m.nome)+'</option>'; });
+    h += '</select><label style="font-size:13px;color:var(--muted)">Observação (opcional)</label><textarea id="perdaObs" rows="2" style="width:100%;margin-top:4px;padding:8px;border-radius:8px" placeholder="Detalhe, se quiser"></textarea>';
+    h += '<div id="perdaErro" style="color:#ef4444;font-size:12.5px;margin-top:6px"></div>';
+    h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal();window._perdaResolve&&window._perdaResolve(null)">Cancelar</button><button class="btn" onclick="perdaConfirmar()">Confirmar</button></div>';
+    abrirModal(h);
+  });
+}
+function perdaConfirmar(){
+  var sel = document.getElementById('perdaSel'), id = sel && sel.value;
+  if(!id){ var er = document.getElementById('perdaErro'); if(er) er.textContent = 'Escolha um motivo para continuar.'; return; }
+  var m = (PERDA.motivos||[]).filter(function(x){ return String(x.id) === String(id); })[0];
+  var obs = ((document.getElementById('perdaObs')||{}).value || '').trim();
+  fecharModal();
+  if(window._perdaResolve) window._perdaResolve({ id: Number(id), nome: m ? m.nome : '', obs: obs });
+}
+async function perdaRegistrar(contatoId, convId, tipo, m, silencioso){
+  try {
+    var r = await sb.rpc('crm_registrar_perda', { p_contato: contatoId ? Number(contatoId) : null, p_conversa: convId ? Number(convId) : null, p_tipo: tipo, p_motivo_id: m.id, p_obs: m.obs || null });
+    if(r.error) throw r.error;
+    var c = contatoId ? contatoDe(Number(contatoId)) : null; if(c) c.motivo_perda = m.nome + (m.obs ? ' — ' + m.obs : '');
+    return true;
+  } catch(e){
+    if(!silencioso) toast('Não foi possível registrar o motivo. Nada foi alterado. ('+String((e&&e.message)||e).slice(0,80)+')');
+    return false;
+  }
+}
+
+// ============================================================
+// v178: FOLLOW-UP — mostra os contatos esquecidos (24h+ sem nenhuma mensagem). Nunca envia nada sozinho.
+// ============================================================
+var FU = { faixa:'prioridade', vend:'', verTodos:false, busca:'', dados:null, carregando:false, mostrar:60, chave:'' };
+var FU_FAIXAS = [['prioridade','Prioridade','1 a 7 dias'],['atrasados','Atrasados','7 a 30 dias'],['repescagem','Repescagem','mais de 30 dias'],['adiados','Adiados','voltam na data']];
+function fuParado(h){ h = Number(h)||0; if(h < 48) return Math.round(h)+'h'; return Math.floor(h/24)+' dias'; }
+function fuDataHora(ts){ if(!ts) return '—'; var d = new Date(ts); return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
+function viewFollowup(){
+  var d = FU.dados, g = d && d.gestao, h = pheaderHtml('Follow-up');
+  h += '<div style="font-size:13px;color:var(--muted);margin:-6px 0 12px">Contatos sem nenhuma mensagem há '+((d&&d.cfg&&d.cfg.horas_entrada)||24)+'h ou mais. Ao enviar a mensagem pela conversa, o contato sai da lista e conta 1 tentativa. Nada é enviado automaticamente.'+(d && d.feitos_hoje!=null ? ' <b style="color:inherit">Follow-ups feitos hoje: '+d.feitos_hoje+'</b>' : '')+'</div>';
+  if(g) h += fuResumoHtml(d);
+  h += '<div class="fu-tabs">';
+  FU_FAIXAS.forEach(function(f){
+    var c = d && d.contagens && d.contagens[f[0]], n = c ? (g ? (FU.vend==='' ? c.todos : null) : c.meus) : null;
+    var extra = c && !g ? ' <small>+'+c.sem_dono+' sem dono</small>' : '';
+    h += '<button class="fu-tab'+(FU.faixa===f[0]?' on':'')+'" onclick="fuSet(\'faixa\',\''+f[0]+'\')" title="'+f[2]+'">'+f[1]+(n!=null?' <b>'+n+'</b>':'')+extra+'</button>';
+  });
+  h += '</div><div class="fu-barra">';
+  if(g){
+    h += '<select onchange="fuSet(\'vend\',this.value)"><option value="">Todos</option><option value="00000000-0000-0000-0000-000000000000"'+(FU.vend==='00000000-0000-0000-0000-000000000000'?' selected':'')+'>Sem dono</option>';
+    (state.usuarios||[]).filter(function(u){ return u.ativo!==false; }).forEach(function(u){ h += '<option value="'+esc(u.id)+'"'+(FU.vend===u.id?' selected':'')+'>'+esc(u.nome||u.email||'—')+'</option>'; });
+    h += '</select>';
+  }
+  h += '<input type="search" placeholder="Buscar nome ou telefone" value="'+esc(FU.busca)+'" oninput="FU.busca=this.value;fuRedesenharLista()" style="min-width:200px">';
+  h += '<button class="btn ghost" onclick="fuCarregar(true)">↻ Atualizar</button>';
+  if(g) h += '<button class="btn ghost" onclick="fuConfigAbrir()">⚙ Configurar</button>';
+  h += '</div><div id="fuLista">'+(d ? fuListaHtml() : '<div class="card-block" style="color:var(--muted)">Carregando…</div>')+'</div>';
+  return h;
+}
+function fuResumoHtml(d){
+  var rs = (d.resumo||[]).filter(function(r){ return r.prioridade||r.atrasados||r.repescagem||r.adiados||r.feitos_hoje||r.no_limite; });
+  if(!rs.length) return '';
+  var h = '<details class="rel-box" style="margin-bottom:12px" open><summary style="cursor:pointer;font-weight:600;font-size:14px">Resumo por vendedor</summary><div class="rel-wrap" style="margin-top:8px"><table class="fu-resumo"><tr><th>Vendedor</th><th>Prioridade</th><th>Atrasados</th><th>Repescagem</th><th>Adiados</th><th>No limite</th><th>Feitos hoje</th></tr>';
+  rs.forEach(function(r){ h += '<tr style="cursor:pointer" onclick="fuSet(\'vend\',\''+esc(r.uid)+'\')"><td><b>'+esc(r.nome)+'</b></td><td>'+r.prioridade+'</td><td>'+r.atrasados+'</td><td>'+r.repescagem+'</td><td>'+r.adiados+'</td><td'+(r.no_limite?' style="color:#ef4444"':'')+'>'+r.no_limite+'</td><td><b>'+r.feitos_hoje+'</b></td></tr>'; });
+  var c = d.contagens || {}, sd = function(f){ return (c[f]&&c[f].sem_dono)||0; };
+  h += '<tr style="cursor:pointer" onclick="fuSet(\'vend\',\'00000000-0000-0000-0000-000000000000\')"><td><b>Sem dono</b></td><td>'+sd('prioridade')+'</td><td>'+sd('atrasados')+'</td><td>'+sd('repescagem')+'</td><td>'+sd('adiados')+'</td><td>—</td><td>—</td></tr>';
+  return h + '</table></div></details>';
+}
+function fuItens(){
+  var d = FU.dados; if(!d) return [];
+  var q = (FU.busca||'').trim().toLowerCase(), qd = q.replace(/\D/g,'');
+  return (d.itens||[]).filter(function(x){
+    if(x.faixa !== FU.faixa) return false;
+    if(!q) return true;
+    return String(x.nome||'').toLowerCase().indexOf(q) >= 0 || (qd && String(x.telefone||'').replace(/\D/g,'').indexOf(qd) >= 0);
+  });
+}
+function fuItemHtml(x){
+  var d = FU.dados, lim = (d.cfg && d.cfg.limite_tentativas) || 5, noLimite = (x.tentativas||0) >= lim;
+  var h = '<div class="fu-item"><div style="min-width:0">';
+  h += '<div class="nm">'+esc(x.nome||x.telefone||'Sem nome')+'</div>';
+  h += '<div class="sub">'+esc(x.telefone||'')+(x.chip?' · chip '+esc(x.chip):'')+(x.cidade?' · '+esc(x.cidade):'')+' · '+(x.resp_nome?'Responsável: '+esc(x.resp_nome):'<b style="color:#f59e0b">Sem dono</b>')+'</div>';
+  h += '<div class="fu-pills">';
+  h += '<span class="fu-pill et" style="--c:'+esc(x.etapa_cor||'')+'">'+esc(x.etapa||'Sem etapa')+'</span>';
+  h += '<span class="fu-pill">Parado há '+fuParado(x.horas)+'</span>';
+  h += '<span class="fu-pill'+(x.ult_de_mim?'':' cli')+'">Última mensagem: '+(x.ult_de_mim?'nossa':'do cliente')+' em '+fuDataHora(x.ult_ts)+'</span>';
+  h += noLimite ? '<span class="fu-pill lim">Limite atingido ('+x.tentativas+' de '+lim+')</span>' : '<span class="fu-pill tent">Tentativa '+(x.tentativas||0)+' de '+lim+'</span>';
+  if(x.produto) h += '<span class="fu-pill">'+esc(x.produto)+'</span>';
+  if(x.faixa==='adiados' && x.adiado_ate) h += '<span class="fu-pill">Volta em '+fuDataHora(x.adiado_ate)+'</span>';
+  h += '</div></div><div class="fu-acoes">';
+  h += '<button class="btn" onclick="fuAbrir(\''+esc(String(x.conversa_id))+'\')">Abrir conversa</button>';
+  if(x.faixa==='adiados') h += '<button class="btn ghost" onclick="fuAdiar(\''+x.contato_id+'\',0)">Tirar do adiado</button>';
+  else h += '<select class="btn ghost" onchange="if(this.value)fuAdiar(\''+x.contato_id+'\',this.value);this.value=\'\'" title="Adiar"><option value="">Adiar…</option><option value="1">1 dia</option><option value="3">3 dias</option><option value="7">7 dias</option></select>';
+  h += '<button class="btn ghost" onclick="fuSemInteresse(\''+x.contato_id+'\')">Sem interesse</button>';
+  if(noLimite && d.gestao) h += '<button class="btn ghost" style="color:#ef4444" onclick="fuMoverLimite(\''+x.contato_id+'\')">Mover para SEM RESPOSTA</button>';
+  return h + '</div></div>';
+}
+function fuListaHtml(){
+  var d = FU.dados, its = fuItens(), h = '';
+  if(!its.length) return '<div class="card-block" style="color:var(--muted)">Nenhum contato nesta lista. 👏</div>';
+  if(d.gestao){
+    its.slice(0, FU.mostrar).forEach(function(x){ h += fuItemHtml(x); });
+    h = '<div class="fu-lista">'+h+'</div>';
+    if(its.length > FU.mostrar) h += '<div style="text-align:center;margin:12px 0"><button class="btn ghost" onclick="FU.mostrar+=60;fuRedesenharLista()">Mostrar mais ('+(its.length-FU.mostrar)+' restantes)</button></div>';
+    return h;
+  }
+  var meus = its.filter(function(x){ return x.meu; }), sd = its.filter(function(x){ return x.sem_dono; });
+  h += '<div class="fu-sec">Meus contatos · '+meus.length+'</div>';
+  h += meus.length ? '<div class="fu-lista">'+meus.slice(0, FU.mostrar).map(fuItemHtml).join('')+'</div>' : '<div class="card-block" style="color:var(--muted)">Você não tem follow-ups pendentes nesta lista. 👏</div>';
+  if(meus.length > FU.mostrar) h += '<div style="text-align:center;margin:10px 0"><button class="btn ghost" onclick="FU.mostrar+=60;fuRedesenharLista()">Mostrar mais ('+(meus.length-FU.mostrar)+')</button></div>';
+  var totSd = (d.contagens && d.contagens[FU.faixa] && d.contagens[FU.faixa].sem_dono) || 0;
+  h += '<div class="fu-sec">Sem dono · '+(FU.verTodos ? totSd : Math.min(sd.length, totSd)+' de '+totSd)+'</div>';
+  h += '<div style="font-size:12px;color:var(--muted);margin:-4px 0 8px">Ao enviar a mensagem, você vira o responsável pelo contato.</div>';
+  h += sd.length ? '<div class="fu-lista">'+sd.map(fuItemHtml).join('')+'</div>' : '<div class="card-block" style="color:var(--muted)">Nenhum contato sem dono nesta lista.</div>';
+  if(!FU.verTodos && totSd > sd.length) h += '<div style="text-align:center;margin:12px 0"><button class="btn ghost" onclick="FU.verTodos=true;fuCarregar(true)">Ver todos os sem dono ('+totSd+')</button></div>';
+  return h;
+}
+function fuRedesenharLista(){ var el = document.getElementById('fuLista'); if(el && FU.dados) el.innerHTML = fuListaHtml(); }
+function fuSet(k, v){ FU[k] = v; FU.mostrar = 60; if(k==='vend') fuCarregar(true); else render(); }
+function fuAtualizarBadge(){
+  var b = document.getElementById('navFuBadge'); if(!b) return;
+  var c = FU.dados && FU.dados.contagens && FU.dados.contagens.prioridade, n = c ? (FU.dados.gestao ? c.todos : c.meus) : 0;
+  b.textContent = n > 99 ? '99+' : String(n); b.style.display = n ? '' : 'none';
+}
+async function fuCarregar(forcar){
+  if(!sb) return;
+  var chave = FU.vend+'|'+FU.verTodos;
+  if(!forcar && FU.dados && FU.chave === chave && (Date.now() - (FU.em||0)) < 60000){ fuAtualizarBadge(); return; }
+  if(FU.carregando) return; FU.carregando = true;
+  var el = document.getElementById('fuLista'); if(el) el.style.opacity = '.55';
+  try {
+    var r = await sb.rpc('crm_followup_lista', { p_vendedor: FU.vend || null, p_ver_todos: !!FU.verTodos });
+    if(r.error) throw r.error;
+    FU.dados = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data; FU.chave = chave; FU.em = Date.now();
+    fuAtualizarBadge();
+    if(state.tab === 'followup') render();
+  } catch(e){
+    if(el){ el.style.opacity = ''; el.innerHTML = '<div class="card-block" style="color:#ef4444">Não foi possível carregar o follow-up: '+esc(String((e&&e.message)||e))+'</div>'; }
+  } finally { FU.carregando = false; }
+}
+function fuAbrir(convId){ abrirConversaPorId(convId); }
+async function fuAcao(rpc, args, ok){
+  try { var r = await sb.rpc(rpc, args); if(r.error) throw r.error; toast(ok); fuCarregar(true); }
+  catch(e){ var m = String((e&&e.message)||e); toast(m.indexOf('sem_permissao')>=0 ? 'Você não tem permissão para isso' : (m.indexOf('limite_nao_atingido')>=0 ? 'Este contato ainda não atingiu o limite' : 'Não deu certo: '+m)); }
+}
+function fuAdiar(ct, dias){ dias = parseInt(dias,10)||0; fuAcao('crm_followup_adiar', { p_contato: Number(ct), p_dias: dias }, dias ? 'Adiado por '+dias+(dias>1?' dias':' dia') : 'Voltou para a lista'); }
+async function fuSemInteresse(ct){
+  var lista = [];
+  try { lista = (await perdaMotivos()).filter(function(m){ return m.ativo; }); } catch(e){ toast('Não foi possível carregar os motivos'); return; }
+  var h = '<h2>Sem interesse</h2>';
+  h += '<label style="font-size:13px;color:var(--muted)">Mover para</label><select id="fuDest" style="width:100%;margin:4px 0 10px;padding:8px;border-radius:8px"><option value="sem_resposta">SEM RESPOSTA</option><option value="desqualificado">DESQUALIFICADO</option></select>';
+  h += '<label style="font-size:13px;color:var(--muted)">Motivo *</label><select id="fuMot" style="width:100%;margin-top:4px;padding:8px;border-radius:8px"><option value="">— Escolha o motivo —</option>'+lista.map(function(m){ return '<option value="'+m.id+'">'+esc(m.nome)+'</option>'; }).join('')+'</select>';
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="fuSemInteresseOk(\''+ct+'\')">Confirmar</button></div>';
+  abrirModal(h); setTimeout(function(){ var t = document.getElementById('fuMot'); if(t) t.focus(); }, 50);
+}
+function fuSemInteresseOk(ct){
+  var mot = (document.getElementById('fuMot')||{}).value || '', dest = (document.getElementById('fuDest')||{}).value || 'sem_resposta';
+  if(!mot.trim()){ toast('Escolha o motivo'); return; }
+  fecharModal();
+  fuAcao('crm_followup_sem_interesse', { p_contato: Number(ct), p_destino: dest, p_motivo: mot.trim() }, 'Contato movido para '+(dest==='desqualificado'?'DESQUALIFICADO':'SEM RESPOSTA'));
+}
+function fuMoverLimite(ct){ if(confirm('Mover este contato para SEM RESPOSTA? Ele atingiu o limite de tentativas.')) fuAcao('crm_followup_mover_limite', { p_contato: Number(ct) }, 'Contato movido para SEM RESPOSTA'); }
+function fuConfigAbrir(){
+  var c = (FU.dados && FU.dados.cfg) || {};
+  var campo = function(id, l, v, min, max){ return '<label style="display:block;font-size:13px;color:var(--muted);margin-top:8px">'+l+'</label><input id="'+id+'" type="number" min="'+min+'" max="'+max+'" value="'+v+'" style="width:100%;padding:8px;border-radius:8px;margin-top:3px">'; };
+  var h = '<h2>Configurar follow-up</h2>';
+  h += campo('fuCH','Horas sem nenhuma mensagem para entrar na lista', c.horas_entrada||24, 1, 720);
+  h += campo('fuCR','Dias parado para ir para Repescagem', c.dias_repescagem||30, 8, 365);
+  h += campo('fuCL','Limite de tentativas', c.limite_tentativas||5, 1, 30);
+  h += campo('fuCS','Quantos contatos sem dono mostrar ao vendedor', c.qtd_sem_dono!=null?c.qtd_sem_dono:20, 0, 200);
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Cancelar</button><button class="btn" onclick="fuConfigSalvar()">Salvar</button></div>';
+  abrirModal(h);
+}
+async function fuConfigSalvar(){
+  var v = function(id){ return parseInt((document.getElementById(id)||{}).value, 10); };
+  var args = { p_horas: v('fuCH'), p_dias_repescagem: v('fuCR'), p_limite: v('fuCL'), p_qtd_sem_dono: v('fuCS') };
+  try { var r = await sb.rpc('crm_followup_config_salvar', args); if(r.error) throw r.error; fecharModal(); toast('Configuração salva'); fuCarregar(true); }
+  catch(e){ var s = String((e&&e.message)||e); toast(s.indexOf('valores_invalidos')>=0 ? 'Confira os valores: horas 1–720, repescagem 8–365 dias, limite 1–30, sem dono 0–200' : 'Não foi possível salvar: '+s); }
+}
+
+// ============================================================
+// v177: RELATÓRIOS (só admin e gestor) — dados de crm_relatorio() (o banco também bloqueia vendedor)
+// ============================================================
+var REL = { per:'7', ini:'', fim:'', vend:'', chip:'', loja:'', dados:null, carregando:false };
+function _relData(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function relPeriodo(){
+  var hoje = new Date(), ini = new Date(hoje), fim = new Date(hoje);
+  if(REL.per==='hoje'){ }
+  else if(REL.per==='ontem'){ ini.setDate(ini.getDate()-1); fim.setDate(fim.getDate()-1); }
+  else if(REL.per==='mes'){ ini = new Date(hoje.getFullYear(), hoje.getMonth(), 1); }
+  else if(REL.per==='mes_ant'){ ini = new Date(hoje.getFullYear(), hoje.getMonth()-1, 1); fim = new Date(hoje.getFullYear(), hoje.getMonth(), 0); }
+  else if(REL.per==='custom' && REL.ini && REL.fim){ return { ini: REL.ini, fim: REL.fim }; }
+  else { ini.setDate(ini.getDate() - (parseInt(REL.per,10) || 7) + 1); }
+  return { ini:_relData(ini), fim:_relData(fim) };
+}
+function relMin(m){
+  if(m==null || isNaN(m)) return '—';
+  m = Number(m); if(m < 1) return '< 1 min';
+  if(m < 60) return Math.round(m)+' min';
+  var h = Math.floor(m/60), r = Math.round(m%60); return h+'h'+(r<10?'0':'')+r;
+}
+function relPct(a,b){ return b ? Math.round(1000*a/b)/10 : 0; }
+function relNum(n){ return (Number(n)||0).toLocaleString('pt-BR'); }
+function relMoeda(n){ return 'R$ '+(Number(n)||0).toLocaleString('pt-BR',{minimumFractionDigits:0, maximumFractionDigits:0}); }
+function viewRelatorios(){
+  var h = pheaderHtml('Relatórios');
+  var o = function(v,t,sel){ return '<option value="'+v+'"'+(String(v)===String(sel)?' selected':'')+'>'+t+'</option>'; };
+  h += '<div class="rel-filtros">';
+  h += '<select onchange="relSet(\'per\',this.value)">'+o('hoje','Hoje',REL.per)+o('ontem','Ontem',REL.per)+o('7','Últimos 7 dias',REL.per)+o('30','Últimos 30 dias',REL.per)+o('mes','Este mês',REL.per)+o('mes_ant','Mês passado',REL.per)+o('custom','Personalizado',REL.per)+'</select>';
+  if(REL.per==='custom'){
+    var p0 = relPeriodo();
+    h += '<input type="date" value="'+esc(REL.ini||p0.ini)+'" onchange="relSet(\'ini\',this.value)"> até <input type="date" value="'+esc(REL.fim||p0.fim)+'" onchange="relSet(\'fim\',this.value)">';
+  }
+  h += '<select onchange="relSet(\'vend\',this.value)">'+o('','Todos os vendedores',REL.vend);
+  (state.usuarios||[]).filter(function(u){ return u.ativo!==false; }).forEach(function(u){ h += o(u.id, esc(u.nome||u.email||'—'), REL.vend); });
+  h += '</select>';
+  var chips = (REL.dados && REL.dados.chips) || [];
+  h += '<select onchange="relSet(\'chip\',this.value)">'+o('','Todos os chips',REL.chip);
+  chips.forEach(function(c){ h += o(esc(c), esc(c), REL.chip); });
+  h += '</select>';
+  var lojas = (REL.dados && REL.dados.lojas) || [];
+  h += '<select onchange="relSet(\'loja\',this.value)">'+o('','Todas as lojas',REL.loja)+o('0','Sem loja (negócio não preenchido)',REL.loja);
+  lojas.forEach(function(l){ h += o(String(l.id), esc(l.nome||'—'), REL.loja); });
+  h += '</select>';
+  h += '<button class="btn ghost" onclick="relCarregar(true)" title="Atualizar">↻ Atualizar</button>';
+  h += '<button class="btn ghost" onclick="relConfigAbrir()" title="Metas e motivos de perda">⚙ Configurar</button>';
+  h += '<button class="btn ghost" onclick="relExportar()" title="Baixar planilha (CSV)">⬇ Exportar</button>';
+  h += '<span style="margin-left:auto;font-size:12px;color:var(--muted)">Tempos em horário comercial · meta 1ª resposta: '+((REL.dados&&REL.dados.meta_1a_min)||10)+' min · meta conversão: '+((REL.dados&&REL.dados.meta_conversao)||3)+'%</span>';
+  h += '</div><div id="relBody">'+(REL.dados ? relCorpoHtml(REL.dados) : '<div class="card-block" style="color:var(--muted)">Carregando relatório…</div>')+'</div>';
+  return h;
+}
+function relSet(k, v){
+  REL[k] = v || '';
+  if(k==='per' && v==='custom'){ var p = relPeriodo(); if(!REL.ini) REL.ini = p.ini; if(!REL.fim) REL.fim = p.fim; }
+  render();
+}
+async function relCarregar(forcar){
+  var el = document.getElementById('relBody'); if(!el || !sb) return;
+  var per = relPeriodo(), chave = [per.ini, per.fim, REL.vend, REL.chip, REL.loja].join('|');
+  if(!forcar && REL.dados && REL.chave === chave) return;
+  if(REL.carregando) return; REL.carregando = true;
+  el.style.opacity = '.55';
+  try {
+    var r = await sb.rpc('crm_relatorio', { p_ini: per.ini, p_fim: per.fim, p_vendedor: REL.vend || null, p_chip: REL.chip || null, p_loja: REL.loja === '' ? null : Number(REL.loja) });
+    if(r.error) throw r.error;
+    REL.dados = (typeof r.data === 'string') ? JSON.parse(r.data) : r.data; REL.chave = chave;
+    if(state.tab === 'relatorios'){ var el2 = document.getElementById('relBody'); if(el2){ el2.innerHTML = relCorpoHtml(REL.dados); el2.style.opacity = ''; } }
+  } catch(e){
+    var msg = String((e && (e.message || e.details)) || e);
+    if(el){ el.style.opacity=''; el.innerHTML = '<div class="card-block" style="color:#ef4444">Não foi possível carregar o relatório: '+esc(msg.indexOf('sem_permissao')>=0 ? 'só admin e gestor podem ver.' : msg)+'</div>'; }
+  } finally { REL.carregando = false; }
+}
+function relCorpoHtml(d){ // v179: 4 seções — Atendimento, Funil, Resultado, Dos que não compraram
+  var c = d.cards || {}, f = d.funil || {}, meta = d.meta_1a_min || 10, metaC = Number(d.meta_conversao || 3), h = '';
+  var card = function(l, n, s, cls, tip){ return '<div class="rel-card"'+(tip?' title="'+esc(tip)+'"':'')+'><div class="l">'+l+'</div><div class="n'+(cls?' '+cls:'')+'">'+n+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'; };
+  var sec = function(t, sub){ return '<h3 style="font-size:15px;margin:18px 0 10px;display:flex;gap:10px;align-items:baseline">'+t+(sub?'<small style="font-weight:400;color:var(--muted);font-size:12px">'+sub+'</small>':'')+'</h3>'; };
+  var barra = function(t, v, max, cor, extra){ return '<div class="rel-bar"><span class="t">'+t+'</span><span class="b"><i style="width:'+Math.max(v?2:0, Math.round(100*(v||0)/Math.max(1,max)))+'%;background:'+cor+'"></i></span><span class="v">'+relNum(v)+(extra||'')+'</span></div>'; };
+  var pc = function(a,b){ return ' <small style="color:var(--muted)">'+relPct(a,b)+'%</small>'; };
+  // ---- ATENDIMENTO ----
+  h += sec('Atendimento', 'tempos em horário comercial');
+  h += '<div class="rel-cards">';
+  h += card('Leads que chegaram', relNum(c.leads), 'no período');
+  h += card('Atendidos', relNum(c.atendidos), relPct(c.atendidos,c.leads)+'% dos leads', 'rel-ok');
+  h += card('Sem resposta nossa', relNum(c.nao_atendidos), 'nenhum vendedor respondeu', c.nao_atendidos ? 'rel-alerta' : '');
+  h += card('Responderam a saudação', relNum(c.saudacao), relPct(c.saudacao, c.com_saudacao)+'% de quem recebeu nossa 1ª mensagem', '', 'Leads que escreveram de novo depois da nossa primeira mensagem');
+  var ok1 = c.med_1a!=null && Number(c.med_1a) <= meta;
+  h += card('1ª resposta — média', relMin(c.media_1a), 'mediana: '+relMin(c.med_1a)+' · '+(c.pct_meta!=null?c.pct_meta+'% na meta de '+meta+' min':'sem dados'), c.media_1a==null?'':(Number(c.media_1a)<=meta?'rel-ok':'rel-ruim'), 'A média sobe muito com poucos casos demorados; a mediana mostra o caso típico');
+  h += card('Resposta na conversa', relMin(c.media_resp), 'média de cada resposta');
+  h += card('Perdidos (5h)', relNum(c.perdidos), 'saíram da mão do vendedor', c.perdidos ? 'rel-ruim' : '');
+  h += '</div>';
+  var fx = d.faixas || {}, ftot = (fx.ate5||0)+(fx.ate10||0)+(fx.ate60||0)+(fx.ate240||0)+(fx.mais||0), fm = Math.max(1, fx.ate5||0, fx.ate10||0, fx.ate60||0, fx.ate240||0, fx.mais||0);
+  h += '<div class="rel-grid"><div class="rel-box"><h3>Tempo da 1ª resposta (por faixa)</h3>';
+  h += barra('Até 5 min', fx.ate5, fm, '#22c55e', pc(fx.ate5,ftot)) + barra('5 a 10 min', fx.ate10, fm, '#84cc16', pc(fx.ate10,ftot)) + barra('10 a 60 min', fx.ate60, fm, '#f59e0b', pc(fx.ate60,ftot)) + barra('1 a 4 horas', fx.ate240, fm, '#f97316', pc(fx.ate240,ftot)) + barra('Mais de 4h', fx.mais, fm, '#ef4444', pc(fx.mais,ftot));
+  h += '</div>';
+  // evolução por dia
+  var dias = d.dias || [];
+  if(dias.length){
+    var W = 520, H = 190, pl = 30, pb = 26, mx = 1;
+    dias.forEach(function(x){ mx = Math.max(mx, x.leads||0, x.perdidos||0); });
+    var gw = (W - pl - 6) / dias.length, bw = Math.max(2, Math.min(14, gw/3.6));
+    var sv = '<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block" role="img" aria-label="Leads, atendidos e perdidos por dia">';
+    for(var g=0; g<=4; g++){ var y = 8 + (H-pb-8)*g/4; sv += '<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" stroke-opacity=".08"/><text x="'+(pl-5)+'" y="'+(y+4)+'" font-size="10" text-anchor="end" fill="currentColor" fill-opacity=".5">'+Math.round(mx*(4-g)/4)+'</text>'; }
+    var passo = Math.ceil(dias.length / 8);
+    dias.forEach(function(x, i){
+      var x0 = pl + gw*i + gw/2 - bw*1.5, base = H - pb, k_ = (H-pb-8)/mx;
+      [[x.leads,'#3b82f6'],[x.atendidos,'#22c55e'],[x.perdidos,'#ef4444']].forEach(function(p_, k){
+        var hh = (p_[0]||0)*k_; sv += '<rect x="'+(x0+k*bw)+'" y="'+(base-hh)+'" width="'+(bw-1)+'" height="'+hh+'" rx="1.5" fill="'+p_[1]+'"><title>'+x.dia.split('-').reverse().slice(0,2).join('/')+' · '+['Leads','Atendidos','Perdidos (5h)'][k]+': '+(p_[0]||0)+'</title></rect>';
+      });
+      if(i % passo === 0) sv += '<text x="'+(pl + gw*i + gw/2)+'" y="'+(H-8)+'" font-size="10" text-anchor="middle" fill="currentColor" fill-opacity=".55">'+x.dia.split('-').reverse().slice(0,2).join('/')+'</text>';
+    });
+    sv += '</svg>';
+    h += '<div class="rel-box"><h3>Evolução por dia</h3>'+sv+'<div class="rel-leg"><span style="--c:#3b82f6">Leads</span><span style="--c:#22c55e">Atendidos</span><span style="--c:#ef4444">Perdidos (5h)</span></div></div>';
+  }
+  h += '</div>';
+  // ---- FUNIL ----
+  h += sec('Funil', 'leads e atendidos: quem chegou no período · demais etapas: o que aconteceu no período (inclui leads antigos)');
+  var fl = f.leads || 0;
+  h += '<div class="rel-box" style="margin-bottom:14px">';
+  h += barra('Leads', f.leads, fl, '#3b82f6');
+  h += barra('Atendidos', f.atendidos, fl, '#22c55e', pc(f.atendidos, fl));
+  h += barra('Qualificados', f.qualificados, fl, '#a855f7', pc(f.qualificados, fl));
+  h += barra('Receberam catálogo', f.catalogo, fl, '#06b6d4', pc(f.catalogo, fl)); // leads do período que receberam
+  h += barra('Proposta enviada', f.propostas, fl, '#eab308', pc(f.propostas, fl));
+  h += barra('Agendaram visita/entrega', f.agendaram, fl, '#f97316', pc(f.agendaram, fl));
+  h += barra('Vendas', f.vendas, fl, '#16a34a', pc(f.vendas, fl));
+  h += '<div style="font-size:11.5px;color:var(--muted);margin-top:6px">Qualificados, catálogo, proposta, agendamento e vendas contam pela <b>data em que aconteceram</b>, mesmo para leads que chegaram antes. Catálogo conta a partir de 08/12/2026 (envios pelo botão de catálogo).</div></div>';
+  h += '<div class="rel-cards">';
+  h += card('Catálogos enviados no período', relNum(c.catalogo_contatos), relNum(c.catalogo_envios)+' produto(s) enviados · inclui leads antigos', '', 'Conta pela data do envio, mesmo que o lead tenha chegado antes do período');
+  h += card('Agendamentos no período', relNum((c.agend_visita||0)+(c.agend_entrega||0)), relNum(c.agend_visita)+' visita(s) · '+relNum(c.agend_entrega)+' entrega(s)');
+  h += '</div>';
+  // ---- RESULTADO ----
+  var conv = relPct(c.vendas, c.leads), bateu = conv >= metaC;
+  h += sec('Resultado', 'venda = card que chegou em "Venda Realizada"');
+  h += '<div class="rel-cards">';
+  h += card('Vendas', relNum(c.vendas), 'no período');
+  h += card('Conversão', conv+'%', 'vendas ÷ leads · meta '+metaC+'%', c.leads ? (bateu?'rel-ok':'rel-ruim') : '');
+  if(d.mostrar_valores){
+    h += card('Faturamento', relMoeda(c.valor), 'vendas registradas no CRM');
+    h += card('Ticket médio', c.vendas_valor_qtd ? relMoeda((c.valor||0)/(c.vendas_valor_qtd||1)) : '—', relNum(c.vendas_valor_qtd)+' unidade(s) com valor');
+  }
+  h += '</div>';
+  var lv = d.lojas_vendas || [];
+  if(lv.length){
+    var lmx = Math.max.apply(null, lv.map(function(x){ return x.vendas||0; }).concat([1]));
+    h += '<div class="rel-box" style="margin-bottom:14px"><h3>Vendas por loja</h3>';
+    lv.forEach(function(x){ h += barra(esc(x.loja), x.vendas, lmx, '#16a34a', ' <small style="color:var(--muted)">'+relPct(x.vendas, x.leads)+'% de '+relNum(x.leads)+' leads</small>'); });
+    h += '</div>';
+  }
+  // ranking
+  var rk = d.ranking || [];
+  h += '<div class="rel-box" style="margin-bottom:14px"><h3>Ranking de vendedores</h3><div class="rel-wrap"><table class="rel-tab"><tr><th>Vendedor</th><th>Leads</th><th>Atendidos</th><th>Sem resp.</th><th>Saudação</th><th>1ª resp. (média)</th><th>1ª resp. (mediana)</th><th>% na meta</th><th>Resp. conversa</th><th>Qualif.</th><th title="Contatos que receberam catálogo deste vendedor no período">Catálogo</th><th>Proposta</th><th>Agend.</th><th>Vendas</th><th>Conversão</th>'+(d.mostrar_valores?'<th>Faturamento</th>':'')+'<th>Perdidos 5h</th><th>3+ follow-ups</th><th>Motivos</th><th>Carteira</th><th>Esperando</th></tr>';
+  if(!rk.length) h += '<tr><td colspan="21" style="color:var(--muted)">Sem dados no período.</td></tr>';
+  rk.forEach(function(r){
+    var cv = relPct(r.vendas, r.leads);
+    h += '<tr'+(r.uid?' class="clk" onclick="relSet(\'vend\',\''+esc(r.uid)+'\')" title="Ver só este vendedor"':'')+'>';
+    h += '<td><b>'+esc(r.nome||'—')+'</b></td><td>'+relNum(r.leads)+'</td><td>'+relNum(r.atendidos)+'</td><td'+(r.nao_atendidos?' class="rel-alerta"':'')+'>'+relNum(r.nao_atendidos)+'</td><td>'+relNum(r.saudacao)+'</td>';
+    h += '<td class="'+(r.media_1a==null?'':(Number(r.media_1a)<=meta?'rel-ok':'rel-ruim'))+'">'+relMin(r.media_1a)+'</td><td class="'+(r.med_1a==null?'':(Number(r.med_1a)<=meta?'rel-ok':'rel-ruim'))+'">'+relMin(r.med_1a)+'</td>';
+    h += '<td class="'+(r.pct_meta==null?'':(r.pct_meta>=80?'rel-ok':(r.pct_meta>=60?'rel-alerta':'rel-ruim')))+'">'+(r.pct_meta!=null?r.pct_meta+'%':'—')+'</td><td>'+relMin(r.media_resp)+'</td>';
+    h += '<td>'+relNum(r.qualificados)+'</td><td>'+relNum(r.catalogo)+'</td><td>'+relNum(r.propostas)+'</td><td>'+relNum(r.agendamentos)+'</td>';
+    h += '<td><b>'+relNum(r.vendas)+'</b></td><td class="'+(r.leads?(cv>=metaC?'rel-ok':'rel-ruim'):'')+'">'+(r.leads?cv+'%':'—')+'</td>'+(d.mostrar_valores?'<td>'+(r.valor?relMoeda(r.valor):'—')+'</td>':'');
+    h += '<td'+(r.perdidos?' class="rel-ruim"':'')+'>'+relNum(r.perdidos)+'</td><td>'+relNum(r.fu3)+'</td><td>'+relNum(r.perdas_motivo)+'</td>';
+    h += '<td>'+(r.carteira!=null?relNum(r.carteira):'—')+'</td><td'+(r.esperando?' class="rel-alerta"':'')+'>'+(r.esperando!=null?relNum(r.esperando):'—')+'</td></tr>';
+  });
+  h += '</table></div><div style="font-size:11.5px;color:var(--muted);margin-top:6px">Clique num vendedor para ver só os números dele.</div></div>';
+  // ---- DOS QUE NÃO COMPRARAM ----
+  h += sec('Dos que não compraram');
+  h += '<div class="rel-cards">';
+  h += card('Perdidos (5h sem resposta do vendedor)', relNum(c.perdidos), 'liberados pelo SLA', c.perdidos?'rel-ruim':'');
+  h += card('3+ follow-ups sem resposta', relNum(c.fu3), 'conta a partir de 08/12/2026');
+  h += card('Perdas com motivo', relNum(c.perdas), 'sem resposta, desqualificado, sem interesse e arquivados');
+  h += '</div>';
+  var mv = d.motivos || [], mmx = Math.max.apply(null, mv.map(function(x){ return x.n||0; }).concat([1])), mtot = mv.reduce(function(a,x){ return a+(x.n||0); }, 0);
+  h += '<div class="rel-grid"><div class="rel-box"><h3>Por que não compraram</h3>';
+  if(!mv.length) h += '<div style="color:var(--muted);font-size:13px">Nenhum motivo registrado no período.</div>';
+  mv.forEach(function(x){ h += barra(esc(x.motivo), x.n, mmx, '#ef4444', pc(x.n, mtot)); });
+  var tp = d.motivos_tipo || {}, nomeT = { sem_resposta:'Moveu para SEM RESPOSTA', desqualificado:'Moveu para DESQUALIFICADO', followup:'Sem interesse (Follow-up)', arquivar_conversa:'Arquivou a conversa', arquivar_contato:'Arquivou o contato', perdido:'Moveu para Perdido', legado:'Motivos antigos (antes de 08/12)' };
+  var tks = Object.keys(tp);
+  if(tks.length) h += '<div style="font-size:12px;color:var(--muted);margin-top:8px">'+tks.map(function(k){ return esc(nomeT[k]||k)+': <b>'+tp[k]+'</b>'; }).join(' · ')+'</div>';
+  h += '</div>';
+  var pd = d.perdidos || [];
+  h += '<div class="rel-box"><h3>Contatos perdidos (5h) · '+relNum(c.perdidos)+'</h3><div class="rel-wrap" style="max-height:340px;overflow:auto"><table class="rel-tab"><tr><th>Quando</th><th>Contato</th><th>Perdeu</th><th>Esperou</th><th>Quem pegou depois</th></tr>';
+  if(!pd.length) h += '<tr><td colspan="5" style="color:var(--muted)">Nenhum contato perdido no período. 👏</td></tr>';
+  pd.forEach(function(p_){
+    var dt = new Date(p_.quando);
+    h += '<tr class="clk" onclick="abrirConversaPorId(\''+esc(String(p_.conversa_id))+'\')" title="Abrir conversa"><td>'+dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'</td>';
+    h += '<td><b>'+esc(p_.contato||p_.telefone||'—')+'</b></td><td>'+esc(p_.vendedor||'—')+'</td><td>'+relMin(p_.minutos)+'</td><td>'+(p_.depois?esc(p_.depois):'<span style="color:var(--muted)">ninguém ainda</span>')+'</td></tr>';
+  });
+  h += '</table></div></div></div>';
+  return h;
+}
+async function relConfigAbrir(){ // v179: metas + lista de motivos de perda (admin/gestor)
+  var d = REL.dados || {}, lista = [];
+  try { lista = await perdaMotivos(true); } catch(e){ toast('Não foi possível carregar os motivos'); }
+  var h = '<h2>Configurar relatórios</h2>';
+  h += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label style="font-size:13px;color:var(--muted)">Meta da 1ª resposta (min)<input id="rcMeta1" type="number" min="1" max="600" value="'+(d.meta_1a_min||10)+'" style="width:100%;padding:8px;border-radius:8px;margin-top:3px"></label>';
+  h += '<label style="font-size:13px;color:var(--muted)">Meta de conversão (%)<input id="rcMetaC" type="number" min="0.1" max="100" step="0.1" value="'+(d.meta_conversao||3)+'" style="width:100%;padding:8px;border-radius:8px;margin-top:3px"></label></div>';
+  h += '<label style="display:flex;gap:8px;align-items:center;margin:10px 0 4px;font-size:13px"><input id="rcValores" type="checkbox"'+(d.mostrar_valores?' checked':'')+'> Mostrar faturamento e ticket médio <small style="color:var(--muted)">(usa as vendas registradas com valor no CRM)</small></label>';
+  h += '<div style="display:flex;justify-content:flex-end;margin:6px 0 14px"><button class="btn" onclick="relConfigSalvar()">Salvar metas</button></div>';
+  h += '<h3 style="font-size:14px;margin:0 0 6px">Motivos de perda</h3><div style="font-size:12px;color:var(--muted);margin-bottom:8px">O vendedor escolhe um destes ao mover para SEM RESPOSTA / DESQUALIFICADO, no "Sem interesse" do Follow-up e ao arquivar. Desativar tira da lista, mas mantém o histórico.</div>';
+  h += '<div id="rcMotivos" style="display:grid;gap:6px;max-height:300px;overflow:auto">';
+  lista.forEach(function(m){
+    h += '<div style="display:flex;gap:6px;align-items:center"><input id="rcM'+m.id+'" value="'+esc(m.nome)+'" style="flex:1;padding:7px;border-radius:8px'+(m.ativo?'':';opacity:.5')+'">';
+    h += '<button class="btn ghost" onclick="relMotivoSalvar('+m.id+','+(m.ativo?'true':'false')+')" title="Salvar nome">Salvar</button>';
+    h += '<button class="btn ghost" onclick="relMotivoSalvar('+m.id+','+(m.ativo?'false':'true')+')">'+(m.ativo?'Desativar':'Reativar')+'</button></div>';
+  });
+  h += '</div><div style="display:flex;gap:6px;margin-top:10px"><input id="rcNovo" placeholder="Novo motivo" style="flex:1;padding:8px;border-radius:8px"><button class="btn" onclick="relMotivoSalvar(null,true)">Adicionar</button></div>';
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Fechar</button></div>';
+  abrirModal(h);
+}
+async function relConfigSalvar(){
+  var v = function(id){ return Number((document.getElementById(id)||{}).value); };
+  try {
+    var r = await sb.rpc('crm_relatorio_config_salvar', { p_meta_1a: v('rcMeta1'), p_meta_conversao: v('rcMetaC'), p_mostrar_valores: !!(document.getElementById('rcValores')||{}).checked });
+    if(r.error) throw r.error; toast('Metas salvas'); fecharModal(); relCarregar(true);
+  } catch(e){ var s_ = String((e&&e.message)||e); toast(s_.indexOf('valores_invalidos')>=0 ? 'Confira os valores (1ª resposta 1–600 min, conversão 0,1–100%)' : 'Não foi possível salvar: '+s_); }
+}
+async function relMotivoSalvar(id, ativo){
+  var nome = id ? ((document.getElementById('rcM'+id)||{}).value||'') : ((document.getElementById('rcNovo')||{}).value||'');
+  if(!nome.trim()){ toast('Escreva o nome do motivo'); return; }
+  try {
+    var r = await sb.rpc('crm_perda_motivo_salvar', { p_id: id, p_nome: nome.trim(), p_ativo: ativo, p_ordem: null });
+    if(r.error) throw r.error; toast(id ? 'Motivo atualizado' : 'Motivo adicionado'); PERDA.em = 0; relConfigAbrir();
+  } catch(e){ var s_ = String((e&&e.message)||e); toast(s_.indexOf('motivo_repetido')>=0 ? 'Já existe um motivo com esse nome' : 'Não foi possível salvar: '+s_); }
+}
+function relExportar(){
+  var d = REL.dados; if(!d){ toast('Carregue o relatório primeiro'); return; }
+  var q = function(v){ v = (v==null?'':String(v)); return /[";\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
+  var L = [], p = d.periodo || {};
+  L.push(['Relatório de atendimento', p.ini+' a '+p.fim, 'meta 1ª resposta (min): '+(d.meta_1a_min||10)].map(q).join(';'));
+  var c = d.cards || {};
+  var f = d.funil || {};
+  L.push(''); L.push(['Leads','Atendidos','Sem resposta nossa','Responderam saudação','1ª resposta média (min)','1ª resposta mediana (min)','% na meta','Resposta média na conversa (min)','Qualificados','Receberam catálogo','Proposta enviada','Agendaram','Vendas','Conversão %','Perdidos 5h','3+ follow-ups','Perdas com motivo'].join(';'));
+  L.push([c.leads,c.atendidos,c.nao_atendidos,c.saudacao,c.media_1a,c.med_1a,c.pct_meta,c.media_resp,f.qualificados,f.catalogo,f.propostas,f.agendaram,c.vendas,relPct(c.vendas,c.leads),c.perdidos,c.fu3,c.perdas].map(q).join(';'));
+  L.push(''); L.push(['Vendedor','Leads','Atendidos','Sem resposta','Saudação','1ª resp. média (min)','1ª resp. mediana (min)','% na meta','Resp. conversa (min)','Qualificados','Catálogo','Proposta','Agendamentos','Vendas','Perdidos 5h','3+ follow-ups','Perdas com motivo','Avisos 1h','Avisos 4h','Carteira','Esperando agora'].join(';'));
+  (d.ranking||[]).forEach(function(r){ L.push([r.nome,r.leads,r.atendidos,r.nao_atendidos,r.saudacao,r.media_1a,r.med_1a,r.pct_meta,r.media_resp,r.qualificados,r.catalogo,r.propostas,r.agendamentos,r.vendas,r.perdidos,r.fu3,r.perdas_motivo,r.avisos_1h,r.avisos_4h,r.carteira,r.esperando].map(q).join(';')); });
+  L.push(''); L.push(['Motivo de perda','Quantidade'].join(';'));
+  (d.motivos||[]).forEach(function(m){ L.push([m.motivo, m.n].map(q).join(';')); });
+  L.push(''); L.push(['Perdido em','Contato','Telefone','Vendedor','Esperou (min úteis)','Quem pegou depois'].join(';'));
+  (d.perdidos||[]).forEach(function(x){ L.push([new Date(x.quando).toLocaleString('pt-BR'), x.contato, x.telefone, x.vendedor, x.minutos, x.depois||''].map(q).join(';')); });
+  var blob = new Blob(['﻿'+L.join('\r\n')], { type:'text/csv;charset=utf-8' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'relatorio-atendimento-'+p.ini+'_'+p.fim+'.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
 }
 
 // ============================================================
@@ -5179,6 +5676,13 @@ function ligarDnD(){
           abrirFormAgendamento(id, novaEtapa);
           return;
         }
+        var _tipoP = perdaTipoDaEtapa(novaEtapa); // v179: motivo obrigatório
+        if(_tipoP){
+          render(); // devolve o card até confirmar o motivo
+          var _mP = await perdaPedirMotivo('Mover para '+((etapaDe(novaEtapa)||{}).nome||''), c.nome || c.telefone || '');
+          if(!_mP) return;
+          if(!(await perdaRegistrar(c.id, null, _tipoP, _mP))) return;
+        }
         await pipAssumirAoMover(c); // v160: antes de salvar (a classificação da coluna conta para quem assumiu)
         c.etapa_id = novaEtapa;
         c.etapa_desde = new Date().toISOString(); // v153
@@ -5684,6 +6188,10 @@ async function fecharConversa(convId){
 // .76 ARQUIVAR CONVERSA — vai para a aba Arquivadas. Estado de CONVERSA apenas; NÃO altera crm_contatos.arquivado.
 async function arquivarConversa(convId){
   var conv = _convPorId(convId); if(!conv) return;
+  // v179: arquivar exige o motivo
+  var _mP = await perdaPedirMotivo('Arquivar conversa', 'Por que esta conversa está sendo arquivada? '+(conv.nome_cliente || conv.numero_cliente || ''));
+  if(!_mP) return;
+  if(!(await perdaRegistrar(conv.contato_id || null, conv.id, 'arquivar_conversa', _mP))) return;
   conv.arquivada = true; conv.nao_lidas = 0;
   await _update('crm_conversas', convId, { arquivada:true, nao_lidas:0 });
   toast('Conversa arquivada');
@@ -6398,9 +6906,12 @@ async function moverParaEtapaChat(contatoId, etapaId){
   if(!c) return;
   var etapa = etapaDe(etapaId);
   // Se a etapa é "Perdido", pede o motivo antes de mover
-  var nomeEtapa = (etapa && etapa.nome || '').toLowerCase();
-  if(nomeEtapa.indexOf('perdido') >= 0){
-    abrirSelectorMotivoPerda(contatoId, etapaId);
+  var _tipoP = perdaTipoDaEtapa(etapaId); // v179: SEM RESPOSTA / DESQUALIFICADO / Perdido pedem o motivo da lista
+  if(_tipoP && c.etapa_id !== etapaId){
+    var _mP = await perdaPedirMotivo('Mover para '+((etapa||{}).nome||''), c.nome || c.telefone || '');
+    if(!_mP) return;
+    if(!(await perdaRegistrar(contatoId, null, _tipoP, _mP))) return;
+    await aplicarEtapa(contatoId, etapaId, c.motivo_perda);
     return;
   }
   // .71/.72: "Visita agendada" → abre o formulário de agendamento ANTES de aplicar a etapa
@@ -8493,18 +9004,14 @@ function arqBaixar(nome, conteudo, mime){
 }
 // .76: ARQUIVAMENTO COMERCIAL (habilitado — coluna crm_contatos.arquivado existe).
 // Passo 1: confirmação. Arquiva a conversa (operacional) E o contato (comercial), de forma reversível.
-function arqArquivar(){
+async function arqArquivar(){ // v179: pede o motivo (vale para todos os selecionados)
   if(state.arqBusy){ return; } // anti-duplo-clique
   if(!ARQ.ordem.length){ toast('Selecione ao menos um lead'); return; }
   var n = ARQ.ordem.length;
-  var h = '<h2 style="display:flex;align-items:center;gap:8px">'+icon('package',18)+' Confirmar arquivamento</h2>';
-  h += '<p style="font-size:13.5px;line-height:1.5">Arquivar <b>'+n+'</b> lead(s)? As conversas sairão do Chat ativo e os contatos sairão da Pipeline. '
-    + 'A etapa, os dados e o histórico são preservados, e a ação é <b>reversível</b> em Contatos › Arquivados.</p>';
-  h += '<div class="modal-actions">';
-  h += '<button class="btn ghost" onclick="abrirModal(arqHtml())">Cancelar</button>';
-  h += '<button class="btn" onclick="arqArquivarConfirmado()">Confirmar arquivamento</button>';
-  h += '</div>';
-  abrirModal(h);
+  var _mP = await perdaPedirMotivo('Arquivar '+n+' lead(s)', 'As conversas saem do Chat ativo e os contatos saem da Pipeline. É reversível em Contatos › Arquivados. Escolha o motivo do arquivamento:');
+  if(!_mP){ abrirModal(arqHtml()); return; }
+  ARQ.motivo = _mP;
+  arqArquivarConfirmado();
 }
 async function arqArquivarConfirmado(){
   if(state.arqBusy){ return; }
@@ -8531,6 +9038,10 @@ async function arqArquivarConfirmado(){
     // Atualiza estado local SOMENTE para os ids confirmados
     var okConv = {}; rConv.ok.forEach(function(id){ okConv[String(id)]=1; });
     var okCont = {}; rCont.ok.forEach(function(id){ okCont[String(id)]=1; });
+    if(ARQ.motivo){ // v179: registra o motivo de cada contato arquivado
+      var _mA = ARQ.motivo; ARQ.motivo = null;
+      for(var _ai=0; _ai<rCont.ok.length; _ai++){ await perdaRegistrar(rCont.ok[_ai], null, 'arquivar_contato', _mA, true); }
+    }
     (state.conversas||[]).forEach(function(cv){ if(okConv[String(cv.id)]){ cv.arquivada=true; cv.nao_lidas=0; } });
     (state.contatos||[]).forEach(function(ct){ if(okCont[String(ct.id)]){ ct.arquivado=true; ct.arquivado_em=agora; } });
     state.arqBusy = false;
@@ -14735,6 +15246,7 @@ async function catalogoEnviar(idsParam){
     try {
       await catEnviarComTimeout(enviarProdutoCatalogo(p, legenda, conv), CAT_ENVIO_TIMEOUT);
       statusSet(id, p.nome, 'ok', '');
+      try { sb.from('crm_catalogo_envios').insert({ contato_id: conv.contato_id || null, conversa_id: conv.id, produto_ref: String(p.id != null ? p.id : id), produto_nome: p.nome || null }).then(function(){}, function(){}); } catch(_){} // v179
     } catch(e){
       if(e && e._incerto){ statusSet(id, p.nome, 'incerto', 'sem resposta a tempo'); }
       else { statusSet(id, p.nome, 'falha', (e&&e.message)||'erro'); }
@@ -15761,6 +16273,13 @@ async function salvarContatoWP(id){
     abrirFormAgendamento(id, novaEtapa);
     return;
   }
+  if(novaEtapa !== etapaAnterior && perdaTipoDaEtapa(novaEtapa)){ // v179: motivo obrigatório
+    var _mP = await perdaPedirMotivo('Mover para '+((etapaDe(novaEtapa)||{}).nome||''), c.nome || c.telefone || '');
+    if(!_mP || !(await perdaRegistrar(c.id, null, perdaTipoDaEtapa(novaEtapa), _mP))){
+      if(!_mP) toast('Etapa não alterada: é preciso escolher o motivo');
+      novaEtapa = etapaAnterior; var _sel = document.getElementById('wp_etapa'); if(_sel) _sel.value = String(etapaAnterior);
+    }
+  }
   if(novaEtapa !== etapaAnterior) await pipAssumirAoMover(c); // v160
   c.etapa_id = novaEtapa;
   c.etapa_desde = new Date().toISOString(); // v153
@@ -15813,6 +16332,13 @@ async function salvarContato(id){
     ultimo_contato: existente ? existente.ultimo_contato : null,
     criado_em: existente ? existente.criado_em : new Date().toISOString()
   };
+  if(!querVisita && novaEtapa !== etapaAnterior && perdaTipoDaEtapa(novaEtapa)){ // v179: motivo obrigatório
+    var _mP = await perdaPedirMotivo('Mover para '+((etapaDe(novaEtapa)||{}).nome||''), nome);
+    if(!_mP || !(await perdaRegistrar(c.id, null, perdaTipoDaEtapa(novaEtapa), _mP))){
+      if(!_mP) toast('Etapa não alterada: é preciso escolher o motivo');
+      c.etapa_id = etapaAnterior;
+    } else { c.motivo_perda = _mP.nome + (_mP.obs ? ' — ' + _mP.obs : ''); }
+  }
   await _salvar('crm_contatos', c);
   if(id){ for(var i=0;i<state.contatos.length;i++){ if(state.contatos[i].id===id) state.contatos[i]=c; } }
   else state.contatos.push(c);
@@ -20401,11 +20927,14 @@ async function confirmarAtribuicao(convId, modo){
 
 function filtrarResp(v){ state.filtroResp = v; renderListaConversasFiltro(); } // .53: reaproveita itens
 
+// v178: contador do Follow-up no menu (atualiza a cada 5 min, sem abrir a aba)
+setTimeout(function(){ try { if(state.bootReady && sb) fuCarregar(); } catch(e){} }, 6000);
+setInterval(function(){ try { if(state.bootReady && sb && !document.hidden && state.tab !== 'followup') fuCarregar(true); } catch(e){} }, 300000);
 function aplicarPermissoes(){
   // OS-025: gating por PAPEL (defesa no servidor é feita por RLS/RPCs; aqui é só a navegação).
   var admin = souAdmin(), gestor = souGestor();
   var adminOnly = { negocios:1, conexoes:1, ia_kb:1, ia_fluxos:1, ia_lab:1 }; // só admin
-  var gestaoTab = { gestao:1, inicio:1 }; // v151: Início também para o gestor (leitura)
+  var gestaoTab = { gestao:1, inicio:1, relatorios:1 }; // v151: Início também para o gestor (leitura); v177: Relatórios
   var bts = document.querySelectorAll('[data-tab]');
   for(var i=0;i<bts.length;i++){
     var t = bts[i].getAttribute('data-tab');
