@@ -472,6 +472,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible{
 .stage-row .pmodo{flex:0 0 auto;width:auto;max-width:132px;font-size:12px;padding:6px 6px}
 .pip-atrasados.on{background:rgba(239,68,68,.22)!important;border-color:rgba(239,68,68,.6)!important;color:#fecaca!important}
 .stage-row .prazo{width:74px;flex:0 0 auto;text-align:center}
+.stage-row select.lib{flex:0 0 auto;max-width:150px} /* v184 */
 .modal-larga .stage-mng{max-width:none}
 .modal-larga .stage-row input[type="text"]{min-width:180px}
 .stage-row .met,.stage-row .vis{flex:0 0 auto;width:auto;max-width:118px;font-size:12px;padding:6px 6px}
@@ -1576,9 +1577,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v183';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-15T15:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v183-20261215-150000';      // identificador único e crescente do build
+var APP_VERSION  = 'v184';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-17T17:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v184-20261217-170000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1589,6 +1590,12 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v184', data:'2026-12-17T17:00:00Z', itens:[
+    'Pipeline › Gerenciar etapas: cada coluna define quando o contato sai da mão do vendedor por falta de resposta — 5h (padrão), outro prazo em horas, travado (com validade opcional em dias) ou fora da regra.',
+    'Coluna travada mostra 🔒 no topo e no responsável do cartão; o vendedor continua recebendo os avisos de 1h e 4h, e o gestor não é avisado.',
+    'Desqualificado e Sem resposta ficam fora da regra das 5h.',
+    'Relatórios: contatos travados por vendedor.'
+  ]},
   { versao:'v183', data:'2026-12-15T15:00:00Z', itens:[
     'Nova aba Vendas (admin e gestor): todas as vendas (CRM, caixa e livre), com filtros, resumo e detalhe.',
     'Editar venda acerta estoque, caixa e comissão juntos; cancelar devolve o estoque, tira do caixa, cancela a comissão e guarda a venda em Canceladas.',
@@ -5328,6 +5335,7 @@ function viewPipelinePage(){
     h += '<span class="stage-title">'+esc(e.nome)+'</span>'+(e.visivel==='gestao'?'<span class="col-oculta-tag" title="Só admin e gestor veem esta coluna">🔒</span>':'')+(function(k){ if(k==='venda') return '<span class="col-oculta-tag" title="Conta como venda">💰</span>'; if(metricaEhClassificacao(k)) return '<span class="col-oculta-tag" title="Mover o cliente para cá marca '+esc(metricaNome(k))+'">🎯 '+esc(metricaNome(k))+'</span>'; return ''; })(metricaDaEtapa(e)); // v156
     h += '<span class="col-count">'+cards.length+'</span>'+(_atrCol ? '<span class="col-atras" title="Cartões com o prazo estourado">'+_atrCol+' atrasado'+(_atrCol>1?'s':'')+'</span>' : '')+'</div>'; // v155
     if(e.metrica==='cliente' && ehComercial()){ var _nAr = (VT.aReg||[]).length; h += '<div class="col-prazo pip-vnd-badge" style="cursor:pointer;color:var(--gold);'+(_nAr?'':'display:none')+'" title="Contatos nesta coluna sem venda registrada" onclick="VT.sub=\'registrar\';trocarTab(\'vendas\')">⚠ '+_nAr+' sem venda registrada</div>'; if(!VT.aReg) setTimeout(function(){ vtCarregarARegistrar(false); }, 50); } // v183
+    if(libResumoEtapa(e)) h += '<div class="col-prazo" title="Quando o contato sai da mão do vendedor por falta de resposta">'+esc(libResumoEtapa(e))+'</div>'; // v184
     if(Number(e.prazo_horas)>0) h += '<div class="col-prazo" title="Conta só o horário comercial">⏱ Prazo: '+Number(e.prazo_horas)+'h '+(PRAZO_MODO_CURTO[e.prazo_modo||'coluna']||'')+'</div>';
     if(totalEtapa !== 0){
       h += '<div class="col-total">R$ '+totalEtapa.toLocaleString('pt-BR',{maximumFractionDigits:0})+'</div>';
@@ -12100,6 +12108,78 @@ async function excluirCidadeAdmin(id){
 function cidRedesenharTela(){
   try { if(state.tab==='conversas'){ renderListaConversas(); if(state.conversaAtiva){ var b=document.getElementById('cidBadgeHeader'); if(b) b.outerHTML = cidadeBadgeConvHtml(state.conversaAtiva, true); atualizarAvisoCidade(state.conversaAtiva); } } else render(); } catch(e){}
 }
+// TRAVA-COLUNA-INICIO (v184) =================================================
+// Prazo de liberação por coluna (admin e gestor configuram em Gerenciar etapas):
+//  padrao = 5h (regra geral) · horas = outro prazo · nunca = travado com o vendedor · ignorar = fora da regra
+// Quem aplica é a função do banco crm_sla_verificar (a cada 5 min). Travado não avisa o gestor.
+var LIB_MODOS = [['padrao','Libera em 5h'],['horas','Libera em … h'],['nunca','🔒 Travado'],['ignorar','Fora da regra']];
+function libResumoEtapa(e){
+  var m = (e && e.liberar_modo) || 'padrao';
+  if(m === 'nunca') return '🔒 Travado'+(Number(e.trava_validade_dias)>0?' por até '+Number(e.trava_validade_dias)+' dia'+(Number(e.trava_validade_dias)>1?'s':''):'');
+  if(m === 'horas' && Number(e.liberar_horas)>0) return '⏳ Libera em '+Number(e.liberar_horas)+'h';
+  if(m === 'ignorar') return 'Fora da regra das 5h';
+  return '';
+}
+function libCamposHtml(e){
+  var m = e.liberar_modo || 'padrao';
+  var h = '<select class="lib" title="Quando o contato sai da mão do vendedor por falta de resposta" onchange="atualizarLiberacaoEtapa('+e.id+', \'modo\', this.value)">';
+  LIB_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'"'+(o[0]===m?' selected':'')+'>'+o[1]+'</option>'; });
+  h += '</select>';
+  if(m === 'horas') h += '<input type="number" min="1" step="1" class="prazo" title="Horas úteis sem resposta até liberar" placeholder="horas" value="'+(Number(e.liberar_horas)>0?Number(e.liberar_horas):'')+'" onchange="atualizarLiberacaoEtapa('+e.id+', \'horas\', this.value)">';
+  if(m === 'nunca') h += '<input type="number" min="1" step="1" class="prazo" title="Validade da trava: dias com o cliente esperando resposta até voltar à regra das 5h (vazio = sem validade)" placeholder="validade (dias)" value="'+(Number(e.trava_validade_dias)>0?Number(e.trava_validade_dias):'')+'" onchange="atualizarLiberacaoEtapa('+e.id+', \'validade\', this.value)">';
+  return h;
+}
+async function atualizarLiberacaoEtapa(id, campo, valor){
+  if(!ehComercial()){ toast('Só admin e gestor configuram.'); return; }
+  var e = etapaDe(id); if(!e) return;
+  if(campo === 'modo'){
+    e.liberar_modo = ['padrao','horas','nunca','ignorar'].indexOf(valor) >= 0 ? valor : 'padrao';
+    if(e.liberar_modo === 'horas' && !(Number(e.liberar_horas) > 0)) e.liberar_horas = 24;
+  } else {
+    var n = String(valor||'').trim() === '' ? null : Math.round(Number(String(valor).replace(',', '.')));
+    if(n !== null && (!isFinite(n) || n < 1 || n > 8760)){ toast('Valor inválido'); renderGerenciarEtapas(); return; }
+    if(campo === 'horas'){ if(n === null){ toast('Informe as horas'); renderGerenciarEtapas(); return; } e.liberar_horas = n; }
+    if(campo === 'validade') e.trava_validade_dias = n;
+  }
+  await _salvar('crm_etapas', { id: e.id, nome: e.nome, ordem: e.ordem, cor: e.cor, prazo_horas: e.prazo_horas, metrica: e.metrica, visivel: e.visivel, prazo_modo: e.prazo_modo,
+    liberar_modo: e.liberar_modo, liberar_horas: e.liberar_horas || null, trava_validade_dias: e.trava_validade_dias || null });
+  toast('“'+e.nome+'”: '+(libResumoEtapa(e) || 'libera em 5h (padrão)'));
+  renderGerenciarEtapas();
+}
+// cadeado no responsável do cartão quando a coluna é travada
+var _respCartaoHtmlBase = respCartaoHtml;
+respCartaoHtml = function(c){
+  var h = _respCartaoHtmlBase(c);
+  var e = c ? etapaDe(c.etapa_id) : null;
+  if(h && e && e.liberar_modo === 'nunca' && PIP.resp && pipResponsavelDe(c.id)) h = '<span class="pill" title="Travado: não sai da mão do vendedor por demora">🔒</span>' + h;
+  return h;
+};
+// Relatórios: contatos travados por vendedor
+var TRV = { dados: null, em: 0 };
+async function trvCarregar(){
+  if(!ehComercial() || !sb) return;
+  try { var r = await sb.rpc('crm_travados_resumo'); if(!r.error){ TRV.dados = (typeof r.data==='string')?JSON.parse(r.data):(r.data||[]); TRV.em = Date.now(); } } catch(e){}
+  var el = document.getElementById('relTravados'); if(el) el.innerHTML = trvCorpoHtml();
+}
+function trvCorpoHtml(){
+  var l = TRV.dados;
+  if(!l) return '<div class="muted" style="padding:8px">Carregando…</div>';
+  var travadas = (state.etapas||[]).filter(function(e){ return e.liberar_modo === 'nunca'; }).map(function(e){ return e.nome; });
+  if(!travadas.length) return '<div class="muted" style="padding:8px">Nenhuma coluna está travada. Configure em Pipeline › Gerenciar etapas.</div>';
+  var h = '<div class="muted" style="font-size:12px;margin-bottom:6px">Colunas travadas: '+esc(travadas.join(', '))+'</div>';
+  if(!l.length) return h + '<div class="muted" style="padding:8px">Nenhum contato travado agora.</div>';
+  h += '<table class="rel-tab" style="width:100%;font-size:13px"><thead><tr><th style="text-align:left">Vendedor</th><th>Contatos travados</th><th style="text-align:left">Colunas</th></tr></thead><tbody>';
+  l.forEach(function(x){ h += '<tr><td>'+esc(x.vendedor||'—')+'</td><td style="text-align:center;font-weight:700">'+Number(x.total)+'</td><td>'+esc((x.colunas||[]).join(', '))+'</td></tr>'; });
+  return h + '</tbody></table>';
+}
+var _relCorpoHtmlBase = relCorpoHtml;
+relCorpoHtml = function(d){
+  var h = _relCorpoHtmlBase(d);
+  h += '<div class="kpi-section"><h3>🔒 Contatos travados por vendedor <span class="muted" style="font-size:12px;font-weight:400">(agora, não depende do período)</span></h3><div class="card-block" id="relTravados">'+trvCorpoHtml()+'</div></div>';
+  if(!TRV.dados || Date.now() - TRV.em > 60000) setTimeout(trvCarregar, 0);
+  return h;
+};
+// TRAVA-COLUNA-FIM ===========================================================
 // VENDAS-ABA-INICIO (v183) ===================================================
 // Aba "Vendas" (só admin e gestor). Mostra TODAS as vendas da tabela `vendas` (CRM, caixa e livre).
 // Editar e cancelar vão pelas funções do banco crm_venda_editar / crm_venda_cancelar, que acertam
@@ -17083,6 +17163,7 @@ function renderGerenciarEtapas(){
     if(ehComercial()) h += '<input type="number" min="0" step="1" class="prazo" placeholder="prazo h" title="Prazo nesta coluna, em horas (vazio = sem prazo)" value="'+(Number(e.prazo_horas)>0?Number(e.prazo_horas):'')+'" onchange="atualizarPrazoEtapa('+e.id+', this.value)">'; // v153
     if(ehComercial()){ var _pm = e.prazo_modo || 'coluna'; h += '<select class="pmodo" title="O que o prazo mede" onchange="atualizarModoPrazoEtapa('+e.id+', this.value)">'; PRAZO_MODOS.forEach(function(o){ h += '<option value="'+o[0]+'"'+(o[0]===_pm?' selected':'')+'>'+(o[0]==='coluna'?'Na coluna':o[0]==='resposta'?'Sem resposta':'Sem contato')+'</option>'; }); h += '</select>'; } // v155
     else if(Number(e.prazo_horas)>0) h += '<span class="muted" style="font-size:12px">⏱ '+Number(e.prazo_horas)+'h</span>';
+    if(ehComercial()) h += libCamposHtml(e); // v184: liberação/trava por coluna
     if(ehComercial() && e.metrica !== undefined){ // v154
       var _m = metricaDaEtapa(e) || '';
       h += '<select class="met" title="O que esta coluna marca nas métricas" onchange="atualizarMetricaEtapa('+e.id+', this.value)">';
