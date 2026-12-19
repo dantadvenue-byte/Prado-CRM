@@ -1577,9 +1577,9 @@ var INSTANCIA_PADRAO = 'teste';
 // NUNCA reutilizar um número já usado. Centralizado aqui — não espalhar números pelo código.
 // version.json (publicado junto) carrega o MESMO APP_BUILD para detectar o que está no servidor.
 // ============================================================
-var APP_VERSION  = 'v184';                      // rótulo curto exibido: "Prado Chat v128"
-var APP_BUILT_AT = '2026-12-17T17:00:00Z';      // data/hora de compilação (UTC)
-var APP_BUILD    = 'v184-20261217-170000';      // identificador único e crescente do build
+var APP_VERSION  = 'v185';                      // rótulo curto exibido: "Prado Chat v128"
+var APP_BUILT_AT = '2026-12-19T15:00:00Z';      // data/hora de compilação (UTC)
+var APP_BUILD    = 'v185-20261219-150000';      // identificador único e crescente do build
 var APP_PUBLICADO = null;                        // preenchido por verificarPublicacao() a partir de version.json
 // Site de TESTE (repositório Prado-CRM-teste): faixa fixa para ninguém confundir com o oficial. Inerte no site oficial.
 (function(){ try{ if(!/prado-crm-teste/i.test(location.pathname)) return;
@@ -1590,6 +1590,13 @@ var APP_PUBLICADO = null;                        // preenchido por verificarPubl
 }catch(e){} })();
 // Histórico de alterações (mais recente primeiro). NUNCA renumerar entradas antigas; só adicionar no topo.
 var APP_CHANGELOG = [
+  { versao:'v185', data:'2026-12-19T15:00:00Z', itens:[
+    'O vendedor registra a venda no cartão de Venda Realizada; ela fica aguardando e só baixa estoque, caixa e comissão quando o gestor ou o administrador confirma (aba Vendas › Aguardando confirmação).',
+    'Cartão em Venda Realizada mostra se tem venda: ✓ registrada, ⏳ aguardando confirmação ou ⚠ sem venda registrada, com os botões Registrar venda e Ligar a venda.',
+    'Ligar a venda liga o cartão a uma venda já lançada (caixa do Analytics ou outra) sem duplicar estoque nem caixa.',
+    'Relatórios: Vendas registradas (as de verdade) e Marcadas no funil, com a diferença por vendedor. Cartões que saíram da coluna e contatos de teste não contam.',
+    'Analytics: a venda do caixa pode ter Cliente do CRM e Vendedor.'
+  ]},
   { versao:'v184', data:'2026-12-17T17:00:00Z', itens:[
     'Pipeline › Gerenciar etapas: cada coluna define quando o contato sai da mão do vendedor por falta de resposta — 5h (padrão), outro prazo em horas, travado (com validade opcional em dias) ou fora da regra.',
     'Coluna travada mostra 🔒 no topo e no responsável do cartão; o vendedor continua recebendo os avisos de 1h e 4h, e o gestor não é avisado.',
@@ -3682,9 +3689,11 @@ function relCorpoHtml(d){ // v179: 4 seções — Atendimento, Funil, Resultado,
   h += '</div>';
   // ---- RESULTADO ----
   var conv = relPct(c.vendas, c.leads), bateu = conv >= metaC;
-  h += sec('Resultado', 'venda = card que chegou em "Venda Realizada"');
+  h += sec('Resultado', 'venda registrada = card em "Venda Realizada" com venda lançada no sistema');
   h += '<div class="rel-cards">';
-  h += card('Vendas', relNum(c.vendas), 'no período');
+  var _sr = Math.max(0, (c.vendas_marcadas||0) - (c.vendas||0)); // v185
+  h += card('Vendas registradas', relNum(c.vendas), 'com venda no sistema');
+  h += card('Marcadas no funil', relNum(c.vendas_marcadas), _sr ? (_sr+' sem venda registrada') : 'todas com venda registrada', _sr ? 'rel-alerta' : '');
   h += card('Conversão', conv+'%', 'vendas ÷ leads · meta '+metaC+'%', c.leads ? (bateu?'rel-ok':'rel-ruim') : '');
   if(d.mostrar_valores){
     h += card('Faturamento', relMoeda(c.valor), 'vendas registradas no CRM');
@@ -3709,7 +3718,7 @@ function relCorpoHtml(d){ // v179: 4 seções — Atendimento, Funil, Resultado,
     h += '<td class="'+(r.media_1a==null?'':(Number(r.media_1a)<=meta?'rel-ok':'rel-ruim'))+'">'+relMin(r.media_1a)+'</td><td class="'+(r.med_1a==null?'':(Number(r.med_1a)<=meta?'rel-ok':'rel-ruim'))+'">'+relMin(r.med_1a)+'</td>';
     h += '<td class="'+(r.pct_meta==null?'':(r.pct_meta>=80?'rel-ok':(r.pct_meta>=60?'rel-alerta':'rel-ruim')))+'">'+(r.pct_meta!=null?r.pct_meta+'%':'—')+'</td><td>'+relMin(r.media_resp)+'</td>';
     h += '<td>'+relNum(r.qualificados)+'</td><td>'+relNum(r.catalogo)+'</td><td>'+relNum(r.propostas)+'</td><td>'+relNum(r.agendamentos)+'</td>';
-    h += '<td><b>'+relNum(r.vendas)+'</b></td><td class="'+(r.leads?(cv>=metaC?'rel-ok':'rel-ruim'):'')+'">'+(r.leads?cv+'%':'—')+'</td>'+(d.mostrar_valores?'<td>'+(r.valor?relMoeda(r.valor):'—')+'</td>':'');
+    h += '<td><b>'+relNum(r.vendas)+'</b>'+((r.vendas_marcadas||0)>(r.vendas||0) ? ' <small class="rel-alerta" title="Cartões em Venda Realizada sem venda registrada">+'+((r.vendas_marcadas||0)-(r.vendas||0))+' sem registro</small>' : '')+'</td><td class="'+(r.leads?(cv>=metaC?'rel-ok':'rel-ruim'):'')+'">'+(r.leads?cv+'%':'—')+'</td>'+(d.mostrar_valores?'<td>'+(r.valor?relMoeda(r.valor):'—')+'</td>':'');
     var _tx = relPct(r.perdidos, Math.max(r.leads||0, r.perdidos||0));
     h += '<td'+(r.perdidos?' class="rel-ruim"':'')+'>'+relNum(r.perdidos)+'</td>';
     h += '<td class="'+(r.perdidos?(_tx>=20?'rel-ruim':(_tx>=10?'rel-alerta':'')):'')+'">'+(r.perdidos?_tx+'%':'—')+'</td>';
@@ -5635,7 +5644,9 @@ function cardHtml(c, valorPronto){
   h += cidadeBadgeContatoHtml(c); // v139: cidade com cor (confirmada ou sugerida)
   try { h += etqChipsHtml(c.id, 3); } catch(e){} // v140: etiquetas
   if(valorCalc>0) h += '<span class="valor">R$ '+valorCalc.toLocaleString('pt-BR')+'</span>';
-  h += '</div><div class="card-actions">';
+  h += '</div>';
+  if(vsEhCliente(c)){ h += '<div class="pip-vs" data-vs="'+c.id+'" style="font-size:12px;margin:6px 0 2px">'+vsCartaoHtml(c)+'</div>'; if(!VS.map) setTimeout(function(){ vsCarregar(false); }, 60); } // v185
+  h += '<div class="card-actions">';
   h += '<button class="iconbtn wa" onclick="event.stopPropagation();abrirConversaContato('+c.id+')">'+icon('chat',13)+' Chat</button>';
   h += '<button class="iconbtn" onclick="event.stopPropagation();abrirContato('+c.id+')">Abrir</button>';
   h += '<span class="pip-assumir">'+assumirBotaoHtml(c)+'</span>'; // v161
@@ -5730,6 +5741,7 @@ function ligarDnD(){
         c.ultimo_contato = new Date().toISOString();
         await _salvar('crm_contatos', c);
         try { pipAvisoMetrica(c, novaEtapa); } catch(_){} // v156
+        try { var _eN = etapaDe(novaEtapa); if(_eN && _eN.metrica === 'cliente'){ vsInvalidar(); setTimeout(function(){ vsCarregar(true); }, 400); if(!ehComercial()){ setTimeout(function(){ abrirRegistrarVenda(c.id); }, 600); } } } catch(_){} // v185
         try { if(metricaEhClassificacao(metricaDaEtapa(etapaDe(novaEtapa)))) setTimeout(function(){ pipCarregarResponsaveis(true); }, 1500); } catch(_){}
         render();
       }
@@ -12180,6 +12192,159 @@ relCorpoHtml = function(d){
   return h;
 };
 // TRAVA-COLUNA-FIM ===========================================================
+// VENDA-STATUS-INICIO (v185) ==================================================
+// Estado da venda de cada cartão em "Venda Realizada", registro pelo vendedor com confirmação do gestor e ligação cartão ↔ venda.
+var VS = { map:null, pend:null, em:0, carregando:false };
+function vsParse(d){ return (typeof d === 'string') ? JSON.parse(d) : d; }
+function vsInvalidar(){ VS.map = null; VS.pend = null; VS.em = 0; }
+function vsEhCliente(c){
+  if(!c) return false;
+  var e = etapaDe(c.etapa_id);
+  return !!(e && e.metrica === 'cliente');
+}
+async function vsCarregar(forcar){
+  if(!sb || !state.usuario || VS.carregando) return;
+  if(VS.map && !forcar && Date.now() - VS.em < 120000) return;
+  VS.carregando = true;
+  try {
+    var a = await sb.rpc('crm_cartoes_venda_status');
+    var b = await sb.rpc('crm_venda_pendentes');
+    if(a.error) throw a.error;
+    VS.map = vsParse(a.data) || {};
+    VS.pend = (b.error ? [] : (vsParse(b.data) || []));
+    VS.em = Date.now();
+  } catch(e){ console.warn('venda status', e); VS.map = VS.map || {}; VS.pend = VS.pend || []; }
+  VS.carregando = false;
+  vsRepintar();
+  if(state.tab === 'vendas') vtRedesenhar();
+}
+function vsRepintar(){
+  document.querySelectorAll('.pip-vs').forEach(function(el){
+    var c = contatoDe(Number(el.getAttribute('data-vs')));
+    el.innerHTML = vsCartaoHtml(c);
+  });
+}
+function vsPendDe(cid, status){
+  return (VS.pend || []).find(function(p){ return Number(p.contato_id) === Number(cid) && p.status === (status || 'pendente'); });
+}
+function vsCartaoHtml(c){
+  if(!c || !vsEhCliente(c) || !VS.map) return '';
+  var st = VS.map[String(c.id)];
+  var btn = 'draggable="false" onmousedown="event.stopPropagation()"';
+  if(st === 'ok') return '<div class="vs-linha" style="color:var(--accent2)">✓ Venda registrada</div>';
+  if(st === 'pendente'){
+    var h = '<div class="vs-linha" style="color:var(--gold)">⏳ Venda aguardando confirmação';
+    if(ehComercial()){ var p = vsPendDe(c.id); if(p) h += ' <button class="iconbtn" '+btn+' onclick="event.stopPropagation();vtTab(\'pendentes\')">Revisar</button>'; }
+    return h + '</div>';
+  }
+  if(st !== 'sem') return '';
+  var rec = vsPendDe(c.id, 'recusada');
+  var h2 = '<div class="vs-linha" style="color:var(--gold)">⚠ Sem venda registrada';
+  if(rec) h2 += '<div style="font-size:11px;color:var(--danger)" title="'+esc(rec.motivo||'')+'">Recusada'+(rec.motivo?': '+esc(String(rec.motivo).slice(0,60)):'')+'</div>';
+  h2 += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">';
+  h2 += '<button class="iconbtn" '+btn+' onclick="event.stopPropagation();abrirRegistrarVenda('+Number(c.id)+')">Registrar venda</button>';
+  if(ehComercial()) h2 += '<button class="iconbtn" '+btn+' onclick="event.stopPropagation();vsLigarAbrir('+Number(c.id)+')">Ligar a venda</button>';
+  return h2 + '</div></div>';
+}
+function vtTab(sub){ VT.sub = sub; trocarTab('vendas'); }
+
+// ---- ligar cartão a uma venda já lançada (gestão) ----
+async function vsLigarAbrir(contatoId){
+  var c = contatoDe(contatoId) || {};
+  var r; try { r = await sb.rpc('crm_vendas_para_ligar', { p_contato: Number(contatoId) }); } catch(e){ r = { error: e }; }
+  if(r.error){ toast(vtErro(r.error)); return; }
+  var livres = vsParse(r.data) || [];
+  var h = '<h2>Ligar a uma venda</h2><div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Escolha a venda de <b>'+esc(c.nome||'')+'</b>. Aparecem as vendas dos últimos 90 dias que ainda não estão ligadas a nenhum cliente.</div>';
+  if(!livres.length) h += '<div class="card-block" style="color:var(--muted)">Nenhuma venda livre nos últimos 90 dias. Registre a venda ou lance no caixa do Analytics.</div>';
+  else {
+    h += '<div style="max-height:50vh;overflow:auto">';
+    livres.forEach(function(v){
+      h += '<label style="display:flex;gap:8px;align-items:flex-start;padding:8px;border-bottom:1px solid var(--line);cursor:pointer"><input type="radio" name="vs_lig" value="'+esc(v.id)+'">';
+      h += '<span><b>'+esc(vtDataBR(v.data))+'</b> · '+esc(v.produto||'—')+(Number(v.quantidade)>1?' × '+Number(v.quantidade):'')+' · '+fmtBRL(v.valor)+'<br><span class="muted" style="font-size:11.5px">'+esc((v.loja||'sem loja')+' · '+(v.vendedor||'sem vendedor')+' · '+(VT_ORIGEM[v.origem]||v.origem||''))+'</span></span></label>';
+    });
+    h += '</div>';
+  }
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Cancelar</button>'+(livres.length?'<button class="btn" onclick="vsLigarSalvar('+Number(contatoId)+')">Ligar</button>':'')+'</div>';
+  abrirModal(h);
+  window._vsLivres = livres;
+}
+async function vsLigarSalvar(contatoId){
+  var sel = document.querySelector('input[name="vs_lig"]:checked');
+  if(!sel){ toast('Escolha a venda'); return; }
+  var v = (window._vsLivres || []).find(function(x){ return String(x.id) === String(sel.value); }) || {};
+  var r; try { r = await sb.rpc('crm_venda_ligar', { p_contato: Number(contatoId), p_venda: Number(sel.value) }); } catch(e){ r = { error: e }; }
+  if(r.error){ toast(String(r.error.message||'').indexOf('venda_ja_ligada')>=0 ? 'Essa venda já está ligada a outro cliente.' : vtErro(r.error)); return; }
+  var msg = 'Cartão ligado à venda ✓';
+  var resp = null; try { resp = pipResponsavelDe(contatoId); } catch(_){}
+  if(!v.vendedor && resp){
+    try { var e2 = await sb.rpc('crm_venda_editar', { p_id: Number(sel.value), p: { vendedor_id: String(resp) } }); if(!e2.error) msg += ' · vendedor: ' + (usuarioNome(resp)||''); } catch(_){}
+  }
+  fecharModal(); toast(msg);
+  vsInvalidar(); try { vtInvalidar(); } catch(_){}
+  vsCarregar(true);
+}
+
+// ---- fila de confirmação (aba Vendas › Aguardando) ----
+function vtPendentesHtml(){
+  var l = (VS.pend || []).filter(function(p){ return p.status === 'pendente'; });
+  var h = '<p class="muted" style="font-size:12.5px;margin:-4px 0 10px">Vendas registradas pelos vendedores. O estoque, o caixa e a comissão só são lançados quando você confirma.</p>';
+  if(!l.length) return h + '<div class="card-block" style="color:var(--muted)">Nenhuma venda aguardando confirmação.</div>';
+  h += '<div class="card-block" style="overflow-x:auto"><table class="rel-tab" style="width:100%;font-size:13px"><thead><tr><th style="text-align:left">Enviada</th><th style="text-align:left">Cliente</th><th style="text-align:left">Vendedor</th><th style="text-align:left">Produto</th><th style="text-align:right">Total</th><th></th></tr></thead><tbody>';
+  l.forEach(function(p){
+    var v = p.venda || {}, q = Number(v.quantidade) || 1, tot = (Number(v.precoFinal) || 0) * q;
+    h += '<tr><td>'+esc(new Date(p.criado_em).toLocaleDateString('pt-BR'))+'</td><td>'+esc(p.cliente||'—')+'<div class="muted" style="font-size:11.5px">'+esc(p.negocio||'')+'</div></td>';
+    h += '<td>'+esc(p.vendedor||'—')+'</td><td>'+esc(v.produtoNome||v.produto||'—')+(v.cor?' · '+esc(v.cor):'')+(q>1?' × '+q:'')+'</td><td style="text-align:right;white-space:nowrap">'+fmtBRL(tot)+'</td>';
+    h += '<td style="white-space:nowrap;text-align:right"><button class="btn sm btn-success" onclick="vsConfirmarAbrir('+Number(p.id)+')">Confirmar</button> <button class="btn sm ghost" onclick="vsRecusar('+Number(p.id)+')">Recusar</button></td></tr>';
+  });
+  return h + '</tbody></table></div>';
+}
+function vsConfirmarAbrir(id){
+  var p = (VS.pend || []).find(function(x){ return Number(x.id) === Number(id); }); if(!p) return;
+  var v = p.venda || {}, q = Number(v.quantidade) || 1, prod = (state.produtos || []).find(function(x){ return String(x.id) === String(v.produtoId); }) || {};
+  function linha(r, val){ return '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13px"><span class="muted">'+r+'</span><span style="text-align:right">'+val+'</span></div>'; }
+  var h = '<h2>Confirmar venda</h2>';
+  h += linha('Cliente', esc(p.cliente||'—')) + linha('Vendedor', esc(p.vendedor||'—'));
+  h += linha('Produto', esc(v.produtoNome||v.produto||'—')+(v.cor?' · '+esc(v.cor):'')+' × '+q) + linha('Preço unitário', fmtBRL(v.precoFinal)) + linha('Total', '<b>'+fmtBRL((Number(v.precoFinal)||0)*q)+'</b>');
+  h += linha('Pagamento', esc(VT_PAG[v.pagamento]||v.pagamento||'—'));
+  h += '<div class="rec-row" style="margin-top:10px"><div class="rec-field" style="flex:2"><label>Caixa *</label><select id="vs_caixa"><option value="">— Selecione —</option>';
+  (state.caixas||[]).filter(function(x){ return x && x.tipo !== '_pessoal' && x.tipo !== '_reserva'; }).forEach(function(x){
+    h += '<option value="'+esc(x.id)+'"'+(prod.loja && String(x.lojaId||'')===String(prod.loja)?' selected':'')+'>'+esc(x.nome||('Caixa '+x.id))+'</option>'; });
+  h += '</select></div><div class="rec-field"><label>Comissão por unidade</label><input id="vs_com" value="'+esc(fmtMoeda(Math.round((Number(v.comissaoUnit)||0)*100)))+'"></div></div>';
+  h += '<div class="modal-actions"><button class="btn ghost" onclick="fecharModal()">Cancelar</button><button class="btn btn-success" id="vs_btnOk" onclick="vsConfirmarSalvar('+Number(id)+')">Confirmar venda</button></div>';
+  abrirModal(h);
+  setTimeout(function(){ var cm = document.getElementById('vs_com'); if(cm) cm.oninput = function(){ var d = cm.value.replace(/\D/g,''); cm.value = d ? fmtMoeda(parseInt(d,10)) : ''; }; }, 30);
+}
+async function vsConfirmarSalvar(id){
+  var cx = val('vs_caixa'); if(!cx){ toast('Selecione o caixa'); return; }
+  var com = (parseInt((val('vs_com').replace(/\D/g,'')||'0'), 10)) / 100;
+  var b = document.getElementById('vs_btnOk'); if(b){ b.disabled = true; b.textContent = 'Confirmando...'; }
+  var r; try { r = await sb.rpc('crm_venda_confirmar', { p_id: Number(id), p_caixa: String(cx), p_comissao_unit: com }); } catch(e){ r = { error: e }; }
+  if(r.error){ toast(vndErroAmigavel(r.error.message)); if(b){ b.disabled = false; b.textContent = 'Confirmar venda'; } return; }
+  try { await ceCarregar(); } catch(_){}
+  fecharModal(); toast('Venda confirmada ✓ estoque, caixa e comissão lançados');
+  vsInvalidar(); try { vtInvalidar(); } catch(_){}
+  await vsCarregar(true); vtCarregar(true);
+}
+async function vsRecusar(id){
+  var m = prompt('Motivo da recusa (o vendedor vai ver):', ''); if(m === null) return;
+  var r; try { r = await sb.rpc('crm_venda_recusar', { p_id: Number(id), p_motivo: m }); } catch(e){ r = { error: e }; }
+  if(r.error){ toast(vtErro(r.error)); return; }
+  toast('Venda recusada'); vsInvalidar(); await vsCarregar(true);
+}
+// VENDA-STATUS-FIM ============================================================
+// solicitação do vendedor (sem caixa, sem comissão): o gestor confirma depois
+async function vsSolicitar(contatoId, venda, cidId, btn){
+  delete venda.caixaId; delete venda.vendedorId;
+  try {
+    var r = await sb.rpc('crm_venda_solicitar', { p_contato: Number(contatoId), p_venda: venda, p_cidade_cliente: cidId ? Number(cidId) : null });
+    if(r.error) throw new Error(vndErroAmigavel(r.error.message));
+    fecharModal(); toast('Venda enviada para o gestor confirmar ✓');
+    vsInvalidar(); await vsCarregar(true);
+  } catch(e){
+    toast('Não enviou: ' + e.message);
+    if(btn){ btn.disabled = false; btn.textContent = 'Enviar para confirmação'; }
+  }
+}
 // VENDAS-ABA-INICIO (v183) ===================================================
 // Aba "Vendas" (só admin e gestor). Mostra TODAS as vendas da tabela `vendas` (CRM, caixa e livre).
 // Editar e cancelar vão pelas funções do banco crm_venda_editar / crm_venda_cancelar, que acertam
@@ -12218,6 +12383,7 @@ async function vtCarregar(forcar){
     if(r.error) throw r.error;
     VT.dados = (typeof r.data==='string') ? JSON.parse(r.data) : (r.data||{});
     await vtCarregarARegistrar(true);
+    VS.map = null; await vsCarregar(true); // v185
   } catch(e){ console.error(e); VT.dados = { erro: vtErro(e), vendas: [], canceladas: [] }; }
   VT.carregando = false;
   vtRedesenhar();
@@ -12292,11 +12458,13 @@ function vtCorpoHtml(){
   h += '</div>';
   var lista = vtFiltrar(ativas), semV = vtFiltrar(ativas.filter(function(v){ return !v.vendedor_id; })), cancF = vtFiltrar(canc);
   var nAreg = (VT.aReg||[]).length;
-  var subs = [['todas','Todas', lista.length], ['registrar','A registrar', nAreg], ['semvend','Sem vendedor', semV.length], ['canceladas','Canceladas', cancF.length]];
+  var nPend = (VS.pend||[]).filter(function(p){ return p.status==='pendente'; }).length;
+  var subs = [['todas','Todas', lista.length], ['pendentes','Aguardando confirmação', nPend], ['registrar','A registrar', nAreg], ['semvend','Sem vendedor', semV.length], ['canceladas','Canceladas', cancF.length]];
   h += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">';
   subs.forEach(function(s){ h += '<button class="btn sm'+(VT.sub===s[0]?'':' ghost')+'" onclick="VT.sub=\''+s[0]+'\';vtRedesenhar()">'+s[1]+' <span style="opacity:.75">('+s[2]+')</span></button>'; });
   h += '</div>';
   if(VT.sub === 'registrar') return h + vtARegistrarHtml();
+  if(VT.sub === 'pendentes') return h + vtPendentesHtml(); // v185
   var base = VT.sub==='canceladas' ? cancF : (VT.sub==='semvend' ? semV : lista);
   if(VT.sub !== 'canceladas'){
     var tot = 0, un = 0, lucro = 0, comAp = 0, comPg = 0;
@@ -12354,9 +12522,10 @@ async function vtDispensar(contatoId){
   var r; try { r = await sb.rpc('crm_venda_dispensar', { p_contato: Number(contatoId), p_motivo: motivo, p_desfazer: false }); } catch(e){ r = { error: e }; }
   if(r && r.error){ toast(vtErro(r.error)); return; }
   VT.aReg = (VT.aReg||[]).filter(function(x){ return Number(x.id)!==Number(contatoId); });
-  vtAtualizarBadgePipeline(); vtRedesenhar(); toast('Tirado da lista');
+  vtAtualizarBadgePipeline(); vtRedesenhar(); toast('Tirado da lista'); try { vsInvalidar(); vsCarregar(true); } catch(_){}
 }
 function vtLigarAbrir(contatoId){
+  return vsLigarAbrir(contatoId); // v185: lista as vendas livres dos últimos 90 dias
   var c = (VT.aReg||[]).find(function(x){ return Number(x.id)===Number(contatoId); }) || {};
   var livres = ((VT.dados||{}).vendas||[]).filter(function(v){ return !v.contato_id; });
   var h = '<h2>Ligar a uma venda</h2><div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Escolha a venda de <b>'+esc(c.nome||'')+'</b>. Aparecem as vendas do período escolhido que ainda não têm cliente.</div>';
@@ -16739,7 +16908,7 @@ function renderWpUnificado(c){
     h += '</div>';
   }
   h += '<div class="wp-actions">';
-  if(souAdmin() || souGestor()) h += '<button class="btn sm btn-success" onclick="abrirRegistrarVenda('+c.id+')">'+icon('shopping_cart',14)+' Registrar Venda</button>';
+  if(souAdmin() || souGestor() || (vsEhCliente(c) && !(VS.map && VS.map[String(c.id)] === 'ok'))) h += '<button class="btn sm btn-success" onclick="abrirRegistrarVenda('+c.id+')">'+icon('shopping_cart',14)+' Registrar Venda</button>';
   h += '<button class="btn sm" onclick="abrirGeradorRecibo('+c.id+')">'+icon('file_text',14)+' Gerar Recibo</button></div>';
 
   // ==== SEÇÃO DADOS (OS-018: ficha comercial enxuta — Telefone, Nome, Negócio, Etapa, Classificação) ====
@@ -17460,7 +17629,7 @@ function vndCustoUnit(p){
 }
 
 async function abrirRegistrarVenda(contatoId){
-  if(!souAdmin() && !souGestor()){ toast('Sem permissão'); return; }
+  if(!state.usuario){ toast('Sem permissão'); return; }
   var c = contatoDe(contatoId);
   if(!c){ toast('Contato não encontrado'); return; }
   if(!state.produtos || state.produtos.length === 0){ toast('Nenhum produto no Analytics. Cadastre lá primeiro.'); return; }
@@ -17477,7 +17646,7 @@ async function abrirRegistrarVenda(contatoId){
   var prodsPerto = _lojaV ? prods.filter(_daLoja) : [], prodsOutros = _lojaV ? prods.filter(function(p){ return !_daLoja(p); }) : prods;
 
   var h = '<h2>Registrar venda</h2>';
-  h += '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">Baixa o estoque e entra nas vendas e no caixa do Analytics.</div>';
+  h += '<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">'+(ehComercial() ? 'Baixa o estoque e entra nas vendas e no caixa do Analytics.' : 'Você envia a venda e o gestor confirma. Só depois baixa o estoque e entra no caixa.')+'</div>';
   h += '<div class="rec-form">';
   h += '<div class="rec-field"><label>Cliente</label><div style="padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;font-size:13.5px">'+esc(c.nome)+(c.negocio?' · <span class="muted">'+esc(c.negocio)+'</span>':'')+'</div></div>';
   h += '<div class="rec-field"><label>Produto *</label><select id="v_produto" onchange="vndProdutoMudou()"><option value="">— Selecione —</option>';
@@ -17524,6 +17693,10 @@ async function abrirRegistrarVenda(contatoId){
   h += '</div>';
   abrirModal(h);
   setTimeout(function(){
+    if(!ehComercial()){ // v185: vendedor não escolhe caixa, vendedor nem comissão
+      ['v_caixa','v_vend','v_com'].forEach(function(i){ var el = document.getElementById(i); var f = el && el.closest('.rec-field'); if(f) f.style.display = 'none'; });
+      var bs = document.getElementById('v_btnSalvar'); if(bs) bs.textContent = 'Enviar para confirmação';
+    }
     var pv = document.getElementById('v_preco');
     if(pv){ pv.oninput = function(){ var d = pv.value.replace(/\D/g,''); if(!d){ pv.value=''; atualizarPreviewVenda(); return; } pv.value = fmtMoeda(parseInt(d,10)); atualizarPreviewVenda(); }; }
     var qv = document.getElementById('v_qtd'); if(qv){ qv.oninput = atualizarPreviewVenda; }
@@ -17561,7 +17734,7 @@ function onProdutoVendaChange(){ vndProdutoMudou(); }
 
 function atualizarPreviewVenda(){
   var p = vndProdutoSel(); var box = document.getElementById('v_preview');
-  if(!p){ if(box) box.style.display='none'; return; }
+  if(!p || !ehComercial()){ if(box) box.style.display='none'; return; } // v185: vendedor não vê custo nem lucro
   var precoReais = (parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10)) / 100;
   var qtd = parseInt(val('v_qtd')||'1', 10) || 1;
   var comU = document.getElementById('v_com') ? vndComissaoUnit() : (parseFloat(p.comissao)||0);
@@ -17584,6 +17757,10 @@ function vndErroAmigavel(m){
   if(m.indexOf('sem_permissao') >= 0) return 'Sem permissão (só admin ou gestor)';
   if(m.indexOf('produto_inexistente') >= 0) return 'Produto não encontrado no Analytics';
   if(m.indexOf('vendedor_invalido') >= 0) return 'Vendedor inválido ou desativado';
+  if(m.indexOf('contato_ja_tem_venda') >= 0) return 'Este cliente já tem venda registrada';
+  if(m.indexOf('ja_tem_pendente') >= 0) return 'Já existe uma venda deste cliente aguardando confirmação';
+  if(m.indexOf('caixa_obrigatorio') >= 0) return 'Selecione o caixa';
+  if(m.indexOf('pendente_inexistente') >= 0) return 'Essa venda já foi resolvida. Atualize a tela.';
   return m.slice(0, 160);
 }
 
@@ -17596,15 +17773,16 @@ async function salvarVenda(contatoId){
   var varId = unificado ? val('v_var') : '';
   var cidId = val('v_cidade'); // v167: cidade do CLIENTE (relatório); o estoque é o da loja do produto
   if(unificado && !varId){ toast('Escolha a cor/variação'); return; }
-  var caixaId = val('v_caixa');
-  if(!caixaId){ toast('Selecione o caixa'); return; }
+  var _g = ehComercial(); // v185
+  var caixaId = _g ? val('v_caixa') : '';
+  if(_g && !caixaId){ toast('Selecione o caixa'); return; }
   var precoReais = (parseInt((val('v_preco').replace(/\D/g,'')||'0'), 10)) / 100;
   if(precoReais <= 0){ toast('Preço inválido'); return; }
   var qtd = parseInt(val('v_qtd')||'1', 10);
   if(!(qtd > 0)){ toast('Quantidade inválida'); return; }
-  var vendedorId = val('v_vend'); // v182
-  if(!vendedorId){ toast('Escolha o vendedor'); return; }
-  var comissaoUnit = vndComissaoUnit();
+  var vendedorId = _g ? val('v_vend') : ''; // v182
+  if(_g && !vendedorId){ toast('Escolha o vendedor'); return; }
+  var comissaoUnit = _g ? vndComissaoUnit() : (parseFloat(p.comissao)||0);
   var precoLista = parseFloat(p.precoVenda) || 0;
   var desconto = Math.max(0, precoLista - precoReais);
   var custoUnit = vndCustoUnit(p) - (parseFloat(p.comissao)||0) + comissaoUnit;
@@ -17626,6 +17804,7 @@ async function salvarVenda(contatoId){
   };
   var btn = document.getElementById('v_btnSalvar'); if(btn){ btn.disabled = true; btn.textContent = 'Registrando...'; }
   try {
+    if(!_g){ return await vsSolicitar(contatoId, venda, cidId, btn); } // v185
     var r = await sb.rpc('crm_venda_estoque_registrar', { p_venda: venda, p_cor: null, p_cidade: null, p_cidade_cliente: cidId ? Number(cidId) : null });
     if(r.error) throw new Error(vndErroAmigavel(r.error.message));
     venda.id = r.data && r.data.id || venda.id;
@@ -17649,6 +17828,7 @@ async function salvarVenda(contatoId){
     if(etapaGanho) msg += ' · movido para ' + etapaGanho.nome;
     toast(msg);
     try { vtInvalidar(); } catch(e){} // v183
+    try { vsInvalidar(); vsCarregar(true); } catch(e){} // v185
     render();
   } catch(e){
     console.error(e);
